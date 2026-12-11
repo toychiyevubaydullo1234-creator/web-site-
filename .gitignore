@@ -1,0 +1,19 @@
+# Paketlar va build
+node_modules/
+client/dist/
+
+# Ma'lumotlar bazasi (o'quvchilar, parol xeshlari, bot tokeni)
+server/data/
+
+# Maxfiy sozlamalar (bot tokeni, JWT kaliti)
+.env
+.env.*
+!.env.example
+
+# Loglar va tizim fayllari
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

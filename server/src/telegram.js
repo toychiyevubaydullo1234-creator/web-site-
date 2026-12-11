@@ -1,0 +1,588 @@
+import bcrypt from 'bcryptjs';
+import { data, save, uid, today } from './db.js';
+import {
+  STATUS, leaderboard, rankOf, attendanceStats, avgActivity, findAttendance, findActivity, coinsOnDate,
+  groupExams, examRank, studentExamResults, periodStats, activeRewards, availableCoins, studentProfile,
+} from './services.js';
+
+const API = 'https://api.telegram.org/bot';
+
+const state = { generation: 0, running: false, connected: false, lastError: '', botName: '' };
+
+const currentToken = () => data.settings.botToken || process.env.TELEGRAM_BOT_TOKEN || '';
+
+export const botStatus = () => ({
+  running: state.running,
+  connected: state.connected,
+  lastError: state.lastError,
+  botUsername: data.settings.botUsername || '',
+  botName: state.botName,
+  hasToken: !!currentToken(),
+});
+
+const esc = (s = '') => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const fmtDate = (iso) => iso.slice(0, 10).split('-').reverse().join('.');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+const medal = (rank) => (rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '🏅');
+const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
+const BLANK = '⁣';
+const SEP = '\n\n───────────\n\n';
+const WEEKDAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
+const MONTHS = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
+const isoDaysAgo = (n) => {
+  const d = new Date(Date.now() - n * 864e5);
+  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+const wd = (iso) => WEEKDAYS[new Date(iso + 'T12:00:00').getDay()];
+const WD_SHORT = ['Ya', 'Du', 'Se', 'Cho', 'Pa', 'Ju', 'Sha'];
+const wdShort = (iso) => WD_SHORT[new Date(iso + 'T12:00:00').getDay()];
+const bar = (pct, len = 10) => {
+  const f = Math.round(((pct || 0) / 100) * len);
+  return '▓'.repeat(f) + '░'.repeat(len - f);
+};
+
+async function api(method, body, signal) {
+  const token = currentToken();
+  if (!token) throw new Error('Bot tokeni kiritilmagan');
+  const res = await fetch(`${API}${token}/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}),
+    signal,
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!json.ok) throw new Error(json.description || `Telegram xatosi (${res.status})`);
+  return json.result;
+}
+
+/* ───────────────────────── Klaviaturalar ───────────────────────── */
+
+export const BTN = {
+  today: '📅 Bugun', week: '🗓 Hafta', month: '📆 Oy', exams: '🥇 Imtihonlar',
+  results: '📊 Natijalar', rating: '📈 Reyting', info: "📋 Ma'lumot", leaderboard: '🏆 Leaderboard',
+  rewards: "🎁 Sovg'alar", add: "➕ Farzand qo'shish", logout: '🚪 Chiqish',
+};
+
+const MAIN_KEYBOARD = {
+  keyboard: [
+    [{ text: BTN.today }, { text: BTN.week }],
+    [{ text: BTN.month }, { text: BTN.exams }],
+    [{ text: BTN.results }, { text: BTN.rating }],
+    [{ text: BTN.info }, { text: BTN.leaderboard }],
+    [{ text: BTN.rewards }, { text: BTN.add }],
+    [{ text: BTN.logout }],
+  ],
+  resize_keyboard: true,
+  is_persistent: true,
+};
+const REMOVE_KEYBOARD = { remove_keyboard: true };
+const CANCEL_KEYBOARD = { keyboard: [[{ text: '❌ Bekor qilish' }]], resize_keyboard: true };
+
+/* ───────────────────────── Yuborish navbati ───────────────────────── */
+
+const queue = [];
+let draining = false;
+
+function logNotification(entry) {
+  data.notifications.unshift({ id: uid(), createdAt: new Date().toISOString(), ...entry });
+  if (data.notifications.length > 1000) data.notifications.length = 1000;
+  save();
+}
+
+/** markup: 'main' | 'remove' | 'cancel' | undefined */
+export function sendMessage(chatId, text, { studentId = null, type = 'info', markup } = {}) {
+  queue.push({ chatId, text, studentId, type, markup });
+  drain();
+}
+
+const MARKUPS = { main: MAIN_KEYBOARD, remove: REMOVE_KEYBOARD, cancel: CANCEL_KEYBOARD };
+
+async function drain() {
+  if (draining) return;
+  draining = true;
+  while (queue.length) {
+    const job = queue.shift();
+    try {
+      await api('sendMessage', {
+        chat_id: job.chatId,
+        text: job.text,
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+        ...(job.markup ? { reply_markup: MARKUPS[job.markup] } : {}),
+      });
+      if (job.studentId) logNotification({ studentId: job.studentId, chatId: job.chatId, type: job.type, text: job.text, status: 'sent' });
+    } catch (e) {
+      if (job.studentId) logNotification({ studentId: job.studentId, chatId: job.chatId, type: job.type, text: job.text, status: 'failed', error: e.message });
+      if (/blocked|chat not found|deactivated/i.test(e.message)) {
+        for (const s of data.students) s.parents = (s.parents || []).filter((p) => p.chatId !== job.chatId);
+        save();
+      }
+    }
+    await sleep(45);
+  }
+  draining = false;
+}
+
+export function notifyParents(student, text, type) {
+  const parents = student.parents || [];
+  if (!currentToken() || !parents.length) return 0;
+  for (const p of parents) sendMessage(p.chatId, text, { studentId: student.id, type });
+  return parents.length;
+}
+
+/* ───────────── Debounce: o'qituvchi tez-tez bosganda spam bo'lmasin ───────────── */
+
+const pending = new Map();
+function debounce(key, ms, fn) {
+  const prev = pending.get(key);
+  if (prev) clearTimeout(prev.timer);
+  const entry = prev || {};
+  entry.timer = setTimeout(() => { pending.delete(key); fn(entry); }, ms);
+  pending.set(key, entry);
+  return entry;
+}
+
+const header = (student) => {
+  const g = data.groups.find((x) => x.id === student.groupId);
+  return `👤 <b>${esc(student.name)}</b>${g ? `\n👥 Guruh: ${esc(g.name)}` : ''}`;
+};
+
+const rankLine = (student) => {
+  const { rank, total } = rankOf(student);
+  return rank ? `${medal(rank)} Guruhdagi o'rni: <b>${rank}</b> / ${total}` : '';
+};
+
+export function onAttendance(student, date) {
+  if (!data.settings.instantNotify) return;
+  debounce(`att:${student.id}:${date}`, 6000, () => {
+    const rec = findAttendance(student.id, date);
+    if (!rec) return;
+    const st = STATUS[rec.status];
+    const text = [
+      `📋 <b>Davomat</b> · ${fmtDate(date)}`, BLANK, header(student),
+      `${st.emoji} Holat: <b>${st.label}</b>`,
+      rec.note ? `📝 Izoh: ${esc(rec.note)}` : '',
+    ].filter(Boolean).join('\n');
+    notifyParents(student, text, 'attendance');
+  });
+}
+
+export function onActivity(student, date) {
+  if (!data.settings.instantNotify) return;
+  debounce(`act:${student.id}:${date}`, 6000, () => {
+    const rec = findActivity(student.id, date);
+    if (!rec) return;
+    const labels = ['', 'Juda past', 'Past', "O'rtacha", 'Yaxshi', "A'lo"];
+    notifyParents(student, [
+      `⭐ <b>Darsdagi faollik</b> · ${fmtDate(date)}`, BLANK, header(student),
+      `${stars(rec.score)}  <b>${rec.score}/5</b> — ${labels[rec.score]}`,
+    ].join('\n'), 'activity');
+  });
+}
+
+export function onCoins(student, amount, reason) {
+  if (!data.settings.instantNotify) return;
+  const entry = debounce(`coin:${student.id}`, 5000, (e) => {
+    const sum = e.sum;
+    if (sum === 0) return;
+    notifyParents(student, [
+      `🪙 <b>Coin ${sum >= 0 ? "qo'shildi" : 'ayirildi'}</b>`, BLANK, header(student),
+      `${sum >= 0 ? '➕' : '➖'} <b>${signed(sum)} coin</b>${e.reasons.length ? ` — ${esc([...new Set(e.reasons)].join(', '))}` : ''}`,
+      `💰 Jami: <b>${student.coins} coin</b>`,
+      rankLine(student),
+    ].filter(Boolean).join('\n'), 'coins');
+  });
+  entry.sum = (entry.sum || 0) + amount;
+  entry.reasons = [...(entry.reasons || []), ...(reason ? [reason] : [])];
+}
+
+export function onExamResult(student, exam) {
+  if (!data.settings.instantNotify) return;
+  debounce(`exam:${student.id}:${exam.id}`, 6000, () => {
+    const score = exam.results?.[student.id];
+    if (score == null) return;
+    const pct = Math.round((score / exam.maxScore) * 100);
+    const { rank, total } = examRank(exam, student.id);
+    notifyParents(student, [
+      `📝 <b>Imtihon natijasi</b>`, BLANK, header(student),
+      `📚 ${esc(exam.title)} · ${fmtDate(exam.date)}`,
+      `🎯 Ball: <b>${score} / ${exam.maxScore}</b>  (${pct}%)`,
+      `${bar(pct)} ${pct}%`,
+      rank ? `${medal(rank)} Imtihondagi o'rni: <b>${rank}</b> / ${total}` : '',
+    ].filter(Boolean).join('\n'), 'exam');
+  });
+}
+
+export function onRedemption(student, redemption) {
+  const map = {
+    pending: ["🎁 <b>Sovg'a so'raldi</b>", "⏳ So'rov admin tasdig'ini kutmoqda."],
+    approved: ["🎉 <b>Sovg'a berildi!</b>", `✅ Tabriklaymiz! <b>−${redemption.cost} coin</b> sarflandi.`],
+    rejected: ["🎁 <b>Sovg'a so'rovi rad etildi</b>", '❌ Coinlar saqlanib qoldi.'],
+  };
+  const [title, line] = map[redemption.status];
+  notifyParents(student, [
+    title, BLANK, header(student),
+    `${redemption.emoji || '🎁'} ${esc(redemption.title)} — <b>${redemption.cost} coin</b>`,
+    line,
+    redemption.note ? `📝 ${esc(redemption.note)}` : '',
+    `💰 Qolgan coin: <b>${student.coins || 0}</b>`,
+  ].filter(Boolean).join('\n'), 'reward');
+}
+
+/** Kunlik to'liq hisobot */
+export function dailyReport(student, date = today()) {
+  const att = findAttendance(student.id, date);
+  const act = findActivity(student.id, date);
+  const coins = coinsOnDate(student.id, date);
+  const stats = attendanceStats(student.id, 30);
+  return [
+    `📊 <b>Kunlik hisobot</b> · ${fmtDate(date)}`, BLANK, header(student), BLANK,
+    `📋 Davomat: ${att ? `${STATUS[att.status].emoji} <b>${STATUS[att.status].label}</b>` : '— belgilanmagan'}`,
+    `⭐ Faollik: ${act ? `${stars(act.score)} <b>${act.score}/5</b>` : '— baholanmagan'}`,
+    `🪙 Bugun: <b>${signed(coins)} coin</b>  ·  Jami: <b>${student.coins || 0}</b>`,
+    rankLine(student),
+    stats.total ? `${BLANK}\n📈 Oxirgi 30 kun: ✅ ${stats.present}  🟡 ${stats.excused}  🔴 ${stats.absent}  (${stats.rate}%)` : '',
+  ].filter(Boolean).join('\n');
+}
+
+/* ───────────────────────── Menyu bo'limlari ───────────────────────── */
+
+const SECTIONS = {
+  [BTN.today]: (s) => {
+    const d = today();
+    const att = findAttendance(s.id, d);
+    const act = findActivity(s.id, d);
+    const tx = data.coinTx.filter((t) => t.studentId === s.id && t.createdAt.slice(0, 10) === d);
+    const exams = groupExams(s.groupId).filter((e) => e.date === d);
+    return [
+      `📅 <b>Bugun</b> · ${wd(d)}, ${fmtDate(d)}`, BLANK, header(s), BLANK,
+      `📋 Davomat: ${att ? `${STATUS[att.status].emoji} <b>${STATUS[att.status].label}</b>` : '⏳ hali belgilanmagan'}`,
+      `⭐ Faollik: ${act ? `${stars(act.score)} <b>${act.score}/5</b>` : '— baholanmagan'}`,
+      `🪙 Bugungi coin: <b>${signed(tx.reduce((a, t) => a + t.amount, 0))}</b>`,
+      ...tx.map((t) => `   ${t.amount > 0 ? '🟢' : '🔴'} ${signed(t.amount)} — ${esc(t.reason || 'Izohsiz')}`),
+      ...exams.map((e) => `📝 Imtihon: ${esc(e.title)}${e.results?.[s.id] != null ? ` — <b>${e.results[s.id]}/${e.maxScore}</b>` : ''}`),
+      `💰 Jami: <b>${s.coins || 0} coin</b>`,
+    ].join('\n');
+  },
+
+  [BTN.week]: (s) => {
+    const st = periodStats(s.id, isoDaysAgo(6), today());
+    const actByDate = Object.fromEntries(st.activity.map((a) => [a.date, a.score]));
+    return [
+      `🗓 <b>Haftalik hisobot</b> · ${fmtDate(isoDaysAgo(6))} – ${fmtDate(today())}`, BLANK, header(s), BLANK,
+      st.attendance.length
+        ? st.attendance.map((a) => `${STATUS[a.status].emoji} ${wdShort(a.date)}, ${fmtDate(a.date).slice(0, 5)} — ${STATUS[a.status].label}${actByDate[a.date] ? `  ⭐${actByDate[a.date]}` : ''}`).join('\n')
+        : "Bu hafta dars belgilanmagan.",
+      BLANK,
+      st.rate != null ? `📈 Davomat: <b>${st.rate}%</b>  ${bar(st.rate)}` : '',
+      st.activityAvg != null ? `⭐ O'rtacha faollik: <b>${st.activityAvg}/5</b>` : '',
+      `🪙 Coin: <b>+${st.coinsEarned}</b>${st.coinsLost ? ` / <b>${st.coinsLost}</b>` : ''}`,
+    ].filter(Boolean).join('\n');
+  },
+
+  [BTN.month]: (s) => {
+    const d = today();
+    const from = d.slice(0, 8) + '01';
+    const st = periodStats(s.id, from, d);
+    return [
+      `📆 <b>${MONTHS[+d.slice(5, 7) - 1]} oyi hisoboti</b>`, BLANK, header(s), BLANK,
+      `📚 Darslar soni: <b>${st.attendance.length}</b>`,
+      `✅ Keldi: <b>${st.present}</b>`,
+      `🟡 Sababli: <b>${st.excused}</b>`,
+      `🔴 Sababsiz: <b>${st.absent}</b>`,
+      st.rate != null ? `📈 Davomat: <b>${st.rate}%</b>  ${bar(st.rate)}` : '',
+      BLANK,
+      st.activityAvg != null ? `⭐ O'rtacha faollik: <b>${st.activityAvg}/5</b>` : '',
+      `🪙 Shu oy topilgan: <b>+${st.coinsEarned}</b>${st.coinsLost ? `  ·  ayirilgan: <b>${st.coinsLost}</b>` : ''}`,
+      `💰 Jami coin: <b>${s.coins || 0}</b>`,
+      rankLine(s),
+    ].filter(Boolean).join('\n');
+  },
+
+  [BTN.exams]: (s) => {
+    const list = groupExams(s.groupId);
+    const upcoming = list.filter((e) => e.date > today()).reverse();
+    const past = list.filter((e) => e.date <= today()).slice(0, 8);
+    if (!list.length) return ['🥇 <b>Imtihonlar</b>', BLANK, header(s), BLANK, "Hozircha imtihonlar yo'q."].join('\n');
+    return [
+      '🥇 <b>Imtihonlar</b>', BLANK, header(s),
+      upcoming.length ? `${BLANK}\n<b>⏳ Yaqinlashayotgan:</b>` : '',
+      ...upcoming.map((e) => `🔜 ${fmtDate(e.date)} — ${esc(e.title)} (max ${e.maxScore})`),
+      past.length ? `${BLANK}\n<b>✅ O'tkazilgan:</b>` : '',
+      ...past.map((e) => {
+        const sc = e.results?.[s.id];
+        return `• ${fmtDate(e.date)} — ${esc(e.title)}: ${sc != null ? `<b>${sc}/${e.maxScore}</b>` : '<i>natija kiritilmagan</i>'}`;
+      }),
+    ].filter(Boolean).join('\n');
+  },
+
+  [BTN.results]: (s) => {
+    const res = studentExamResults(s).filter((r) => r.score != null);
+    if (!res.length) return ['📊 <b>Natijalar</b>', BLANK, header(s), BLANK, "Hali imtihon natijalari yo'q."].join('\n');
+    const avg = Math.round(res.reduce((a, r) => a + r.percent, 0) / res.length);
+    const best = res.reduce((a, r) => (r.percent > a.percent ? r : a));
+    return [
+      '📊 <b>Imtihon natijalari</b>', BLANK, header(s), BLANK,
+      ...res.slice(0, 10).map((r) => `📝 <b>${esc(r.title)}</b> · ${fmtDate(r.date)}\n   🎯 ${r.score}/${r.maxScore} (${r.percent}%)  ${bar(r.percent, 8)}${r.rank ? `  ${medal(r.rank)} ${r.rank}/${r.total}` : ''}`),
+      BLANK,
+      `📈 O'rtacha natija: <b>${avg}%</b>`,
+      `🏅 Eng yaxshi: <b>${esc(best.title)}</b> — ${best.percent}%`,
+    ].join('\n');
+  },
+
+  [BTN.rating]: (s) => {
+    const { rank, total } = rankOf(s);
+    const lb = leaderboard(s.groupId);
+    const idx = lb.findIndex((r) => r.id === s.id);
+    const above = idx > 0 ? lb[idx - 1] : null;
+    const st = attendanceStats(s.id, 30);
+    const avg = avgActivity(s.id, 30);
+    return [
+      '📈 <b>Reyting</b>', BLANK, header(s), BLANK,
+      `${medal(rank)} Guruhdagi o'rni: <b>${rank}</b> / ${total}`,
+      `💰 Coinlar: <b>${s.coins || 0}</b>`,
+      above ? `⬆️ ${rank - 1}-o'ringa chiqish uchun yana <b>${above.coins - (s.coins || 0) + 1}</b> coin kerak` : rank === 1 ? '👑 Guruhda birinchi o\'rinda!' : '',
+      BLANK,
+      st.total ? `📋 Davomat (30 kun): <b>${st.rate}%</b>  ${bar(st.rate)}` : '',
+      avg != null ? `⭐ Faollik (30 kun): <b>${avg}/5</b>` : '',
+    ].filter(Boolean).join('\n');
+  },
+
+  [BTN.info]: (s) => {
+    const p = studentProfile(s);
+    return [
+      "📋 <b>Ma'lumot</b>", BLANK,
+      `👤 O'quvchi: <b>${esc(p.name)}</b>`,
+      `👥 Guruh: <b>${esc(p.groupName || '—')}</b>`,
+      p.subject ? `📚 Fan: ${esc(p.subject)}` : '',
+      p.teacherName ? `👨‍🏫 O'qituvchi: ${esc(p.teacherName)}${p.teacherPhone ? ` (${esc(p.teacherPhone)})` : ''}` : '',
+      p.schedule ? `🕒 Dars vaqti: ${esc(p.schedule)}` : '',
+      p.room ? `🚪 Xona: ${esc(p.room)}` : '',
+      `🔑 Login: <code>${esc(p.login)}</code>`,
+      `📅 O'qishni boshlagan: ${fmtDate(p.createdAt)}`,
+    ].filter(Boolean).join('\n');
+  },
+
+  [BTN.leaderboard]: (s) => {
+    const g = data.groups.find((x) => x.id === s.groupId);
+    const lb = leaderboard(s.groupId);
+    const me = lb.find((r) => r.id === s.id);
+    const lines = lb.slice(0, 10).map((r) => {
+      const row = `${r.rank <= 3 ? medal(r.rank) : `${r.rank}.`} ${esc(r.name)} — ${r.coins} 🪙`;
+      return r.id === s.id ? `<b>${row}  ◀️</b>` : row;
+    });
+    if (me && me.rank > 10) lines.push('…', `<b>${me.rank}. ${esc(me.name)} — ${me.coins} 🪙  ◀️</b>`);
+    return `🏆 <b>${esc(g?.name || 'Guruh')} — Leaderboard</b>\n${BLANK}\n${lines.join('\n')}`;
+  },
+
+  [BTN.rewards]: (s) => {
+    const list = activeRewards();
+    const avail = availableCoins(s);
+    const mine = data.redemptions.filter((r) => r.studentId === s.id).slice(-5).reverse();
+    const ST = { pending: '⏳', approved: '✅', rejected: '❌' };
+    return [
+      "🎁 <b>Sovg'alar va chegirmalar</b>", BLANK, header(s),
+      `💰 Mavjud coin: <b>${avail}</b>`, BLANK,
+      ...(list.length ? list.map((r) => {
+        const ok = avail >= r.cost;
+        return `${r.emoji || '🎁'} <b>${esc(r.title)}</b> — ${r.cost} 🪙 ${ok ? '✅' : `<i>(yana ${r.cost - avail})</i>`}`;
+      }) : ["Hozircha sovg'alar yo'q."]),
+      mine.length ? `${BLANK}\n<b>So'rovlar:</b>` : '',
+      ...mine.map((r) => `${ST[r.status]} ${esc(r.title)} — ${r.cost} 🪙 · ${fmtDate(r.createdAt)}`),
+      BLANK,
+      "<i>Sovg'ani o'quvchi o'z kabinetidan so'raydi, admin tasdiqlaydi.</i>",
+    ].filter(Boolean).join('\n');
+  },
+};
+
+/* ───────────────────────── Login / parol orqali kirish ───────────────────────── */
+
+const sessions = new Map(); // chatId -> { step: 'login'|'password', login, fails, blockedUntil }
+
+const linkedStudents = (chatId) =>
+  data.students.filter((s) => s.active !== false && (s.parents || []).some((p) => p.chatId === chatId));
+
+function askLogin(chatId, again = false) {
+  const prev = sessions.get(chatId) || {};
+  sessions.set(chatId, { ...prev, step: 'login' });
+  sendMessage(chatId, again
+    ? "👤 Farzandingizning <b>loginini</b> kiriting:"
+    : [
+      '👋 <b>Assalomu alaykum!</b>', BLANK,
+      "Bu bot orqali farzandingizning o'quv markazidagi natijalarini real vaqtda kuzatasiz:",
+      '• 📋 Davomat (keldi / sababli / sababsiz)',
+      '• ⭐ Darsdagi faollik va 🥇 imtihonlar',
+      '• 🪙 Coinlar, 🏆 reyting va 🎁 sovg\'alar', BLANK,
+      "🔐 Kirish uchun o'quv markazidan olingan <b>login</b> va <b>parol</b> kerak.", BLANK,
+      "👤 Farzandingizning <b>loginini</b> kiriting:",
+    ].join('\n'), { markup: linkedStudents(chatId).length ? 'cancel' : 'remove' });
+}
+
+function welcomeLinked(chatId, student) {
+  sendMessage(chatId, [
+    '✅ <b>Muvaffaqiyatli kirdingiz!</b>', BLANK,
+    SECTIONS[BTN.rating](student), BLANK,
+    "Endi davomat, faollik, coin va imtihon natijalari haqida xabarlar shu yerga <b>real vaqtda</b> keladi.",
+    "Quyidagi menyudan kerakli bo'limni tanlang 👇",
+  ].join('\n'), { markup: 'main' });
+}
+
+async function handleLoginFlow(msg, sess) {
+  const chatId = msg.chat.id;
+  const text = (msg.text || '').trim();
+
+  if (sess.blockedUntil && Date.now() < sess.blockedUntil) {
+    const min = Math.ceil((sess.blockedUntil - Date.now()) / 60000);
+    sendMessage(chatId, `⛔ Juda ko'p noto'g'ri urinish. ${min} daqiqadan so'ng qayta urinib ko'ring.`);
+    return;
+  }
+
+  if (sess.step === 'login') {
+    sessions.set(chatId, { ...sess, step: 'password', login: text.toLowerCase() });
+    sendMessage(chatId, '🔑 Endi <b>parolni</b> kiriting:');
+    return;
+  }
+
+  if (sess.step === 'password') {
+    // Parol yozilgan xabarni chatdan o'chiramiz (xavfsizlik uchun)
+    api('deleteMessage', { chat_id: chatId, message_id: msg.message_id }).catch(() => {});
+    const student = data.students.find((s) => s.active !== false && s.login === sess.login);
+    const ok = student?.passwordHash && (await bcrypt.compare(text, student.passwordHash));
+    if (!ok) {
+      const fails = (sess.fails || 0) + 1;
+      const blockedUntil = fails >= 5 ? Date.now() + 10 * 60e3 : 0;
+      sessions.set(chatId, { step: 'login', fails: blockedUntil ? 0 : fails, blockedUntil });
+      sendMessage(chatId, blockedUntil
+        ? "⛔ 5 marta noto'g'ri kiritildi. 10 daqiqadan so'ng qayta urinib ko'ring."
+        : `❌ Login yoki parol noto'g'ri (${fails}/5).\n\n👤 Loginni qaytadan kiriting:`);
+      return;
+    }
+    sessions.delete(chatId);
+    student.parents = student.parents || [];
+    if (!student.parents.some((p) => p.chatId === chatId)) {
+      student.parents.push({
+        chatId,
+        name: [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' '),
+        username: msg.from?.username || '',
+        linkedAt: new Date().toISOString(),
+      });
+      save();
+    }
+    welcomeLinked(chatId, student);
+  }
+}
+
+async function handleMessage(msg) {
+  if (msg.chat.type !== 'private') return;
+  const chatId = msg.chat.id;
+  const text = (msg.text || '').trim();
+  if (!text) return;
+
+  const kids = linkedStudents(chatId);
+
+  if (text === '/start' || text.startsWith('/start ')) {
+    if (kids.length) {
+      sessions.delete(chatId);
+      sendMessage(chatId, `👋 Xush kelibsiz!\n${BLANK}\n${kids.map((s) => SECTIONS[BTN.rating](s)).join(SEP)}`, { markup: 'main' });
+    } else askLogin(chatId);
+    return;
+  }
+
+  if (text === '❌ Bekor qilish' || text === '/cancel') {
+    sessions.delete(chatId);
+    if (kids.length) sendMessage(chatId, 'Bekor qilindi.', { markup: 'main' });
+    else askLogin(chatId, true);
+    return;
+  }
+
+  if (text === BTN.add || text === '/add') {
+    askLogin(chatId, true);
+    sendMessage(chatId, "Boshqa farzandingizni qo'shish uchun uning login va parolini kiriting.", { markup: 'cancel' });
+    return;
+  }
+
+  if (text === BTN.logout || text === '/logout' || text === '/stop') {
+    for (const s of kids) s.parents = s.parents.filter((p) => p.chatId !== chatId);
+    save();
+    sessions.delete(chatId);
+    sendMessage(chatId, "🚪 Siz tizimdan chiqdingiz va xabarnomalar to'xtatildi.\n\nQayta kirish uchun /start bosing.", { markup: 'remove' });
+    return;
+  }
+
+  const sess = sessions.get(chatId);
+  if (sess?.step || !kids.length) {
+    if (!sess) return askLogin(chatId);
+    return handleLoginFlow(msg, sess);
+  }
+
+  const section = SECTIONS[text];
+  if (section) {
+    sendMessage(chatId, kids.map(section).join(SEP), { markup: 'main' });
+    return;
+  }
+
+  sendMessage(chatId, "Quyidagi menyudan kerakli bo'limni tanlang 👇", { markup: 'main' });
+}
+
+/* ───────────────────────── Long polling ───────────────────────── */
+
+export async function startBot() {
+  const gen = ++state.generation;
+  state.running = false;
+  state.connected = false;
+  state.lastError = '';
+  if (!currentToken()) return botStatus();
+
+  try {
+    const me = await api('getMe');
+    data.settings.botUsername = me.username;
+    state.botName = me.first_name;
+    save();
+    await api('deleteWebhook', { drop_pending_updates: false });
+    await api('setMyCommands', {
+      commands: [
+        { command: 'start', description: 'Boshlash / kirish' },
+        { command: 'add', description: "Farzand qo'shish" },
+        { command: 'logout', description: 'Chiqish' },
+      ],
+    }).catch(() => {});
+    state.connected = true;
+    state.running = true;
+    console.log(`🤖 Telegram bot ishga tushdi: @${me.username}`);
+  } catch (e) {
+    state.lastError = e.message;
+    console.error('Telegram bot xatosi:', e.message);
+    return botStatus();
+  }
+
+  (async () => {
+    let offset = 0;
+    while (gen === state.generation) {
+      try {
+        const updates = await api('getUpdates', { offset, timeout: 25, allowed_updates: ['message'] });
+        state.connected = true;
+        state.lastError = '';
+        for (const u of updates) {
+          offset = u.update_id + 1;
+          if (gen !== state.generation) break;
+          if (u.message) handleMessage(u.message).catch((e) => console.error('Bot handler:', e));
+        }
+      } catch (e) {
+        if (gen !== state.generation) break;
+        state.connected = false;
+        state.lastError = e.message;
+        // 409: boshqa joyda ham shu bot ishlayapti
+        await sleep(/409|Conflict/.test(e.message) ? 10000 : 4000);
+      }
+    }
+  })();
+
+  return botStatus();
+}
+
+export function stopBot() {
+  state.generation++;
+  state.running = false;
+  state.connected = false;
+}
