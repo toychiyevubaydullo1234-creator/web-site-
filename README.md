@@ -76,14 +76,49 @@ Birinchi ishga tushishda namunaviy guruhlar va o'quvchilar yaratiladi (`SEED_DEM
 
 Tokenni `server/.env` dagi `TELEGRAM_BOT_TOKEN` ga ham yozishingiz mumkin.
 
-## Production
+## Internetga joylash
+
+Platforma ikki qismdan iborat, ikkalasi ham internetda bo'lishi kerak:
+- **Sayt (React)** — Vercel'da (`client` papkasi).
+- **Server (API, baza, Telegram bot)** — doim yoqilib turadigan Node.js hostingda. Vercel serverni ishlata olmaydi: bot to'xtovsiz ishlashi va ma'lumotlar diskka saqlanishi kerak. Faqat Vercel'ga qo'yilsa, login "Server topilmadi (404)" xatosini beradi.
+
+### 1. Server — Railway
+1. [railway.com](https://railway.com) → GitHub bilan kiring → **New Project → Deploy from GitHub repo** → shu repo.
+2. Servis **Settings → Root Directory**: `server`.
+3. **Variables**:
+
+   | O'zgaruvchi | Qiymat |
+   |---|---|
+   | `PORT` | `4500` |
+   | `DATA_DIR` | `/data` |
+   | `TELEGRAM_BOT_TOKEN` | bot tokeni |
+   | `ADMIN_PASSWORD` | kuchli parol (`admin123` emas!) |
+   | `SEED_DEMO` | `false` (demo ma'lumotlar kerak bo'lsa `true`) |
+
+4. Servisga **Volume** qo'shing, mount path: `/data`. Busiz server qayta ishga tushganda barcha ma'lumotlar o'chib ketadi.
+5. **Settings → Networking → Generate Domain**, port: `4500`.
+6. Tekshirish: `https://<server-manzili>/api/health` → `{"ok":true}`.
+
+`JWT_SECRET` berilmasa, server uni o'zi yaratib bazada saqlaydi.
+
+Render'ning bepul tarifi faqat sinab ko'rish uchun yaraydi: 15 daqiqa ishlatilmasa server uxlaydi (bot javob bermaydi) va qayta yoqilganda ma'lumotlar o'chadi.
+
+### 2. Saytni serverga ulash — Vercel
+1. Vercel loyihasida **Root Directory**: `client` (`client/vercel.json` sahifalarni to'g'ri ochadi).
+2. **Settings → Environment Variables**: `VITE_API_URL` = `https://<server-manzili>`.
+3. **Deployments → Redeploy**.
+
+Internetdagi saytda demo login/parollar ko'rsatilmaydi. Kerak bo'lsa Vercel'da `VITE_SHOW_DEMO=true` qo'shing.
+
+Bitta bot tokeni bilan faqat bitta server ishlay oladi. Server internetda ishga tushgach, kompyuterdagi `npm run dev` ni to'xtating yoki lokal `server/.env` dan tokenni olib tashlang.
+
+### Hammasi bitta serverda (Vercel'siz)
+Server React build'ni o'zi ham beradi:
 
 ```bash
-npm run build   # client/dist yaratiladi
-npm start       # server React build'ni ham 4500-portda beradi
+npm run install:all && npm run build   # client/dist yaratiladi
+npm start                              # sayt + API bitta portda (4500)
 ```
-
-Production'da `server/.env` dagi `JWT_SECRET` va admin parolini albatta o'zgartiring.
 
 ## Tuzilma
 

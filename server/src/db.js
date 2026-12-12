@@ -4,7 +4,8 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.join(__dirname, '..', 'data');
+// Serverda doimiy disk (volume) ulangan bo'lsa DATA_DIR=/data qilib beriladi, aks holda server/data
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, '..', 'data');
 const FILE = path.join(DATA_DIR, 'db.json');
 
 const EMPTY = () => ({

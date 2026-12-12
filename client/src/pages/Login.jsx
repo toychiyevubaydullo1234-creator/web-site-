@@ -4,6 +4,9 @@ import { GraduationCap, User, Lock, Eye, EyeOff, CalendarCheck, Coins, Send } fr
 import { useAuth } from '../context';
 import { ThemeToggle } from '../components/Layout';
 
+// Internetdagi saytda demo login/parollar ko'rinmaydi (kerak bo'lsa VITE_SHOW_DEMO=true)
+const SHOW_DEMO = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO === 'true';
+
 export default function Login() {
   const { login } = useAuth();
   const nav = useNavigate();
@@ -76,12 +79,14 @@ export default function Login() {
           <button className="btn btn-primary btn-lg" disabled={loading}>
             {loading ? <span className="spinner" /> : 'Kirish'}
           </button>
-          <div className="demo-box">
-            <b style={{ color: 'var(--text)' }}>Demo hisoblar</b>
-            <button type="button" onClick={() => fill('admin', 'admin123')}>Admin → admin / admin123</button>
-            <button type="button" onClick={() => fill('teacher', 'teacher123')}>O'qituvchi → teacher / teacher123</button>
-            <button type="button" onClick={() => fill('aziza.t', '123456')}>O'quvchi → aziza.t / 123456</button>
-          </div>
+          {SHOW_DEMO && (
+            <div className="demo-box">
+              <b style={{ color: 'var(--text)' }}>Demo hisoblar</b>
+              <button type="button" onClick={() => fill('admin', 'admin123')}>Admin → admin / admin123</button>
+              <button type="button" onClick={() => fill('teacher', 'teacher123')}>O'qituvchi → teacher / teacher123</button>
+              <button type="button" onClick={() => fill('aziza.t', '123456')}>O'quvchi → aziza.t / 123456</button>
+            </div>
+          )}
         </form>
       </section>
     </div>

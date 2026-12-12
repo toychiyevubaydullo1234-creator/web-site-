@@ -1,24 +1,40 @@
 const TOKEN_KEY = 'edu_token';
 
+// Sayt va server alohida joyda bo'lsa (masalan, sayt Vercel'da, server Railway'da),
+// VITE_API_URL=https://server-manzili beriladi. Bo'sh bo'lsa so'rovlar shu saytning /api yo'liga ketadi
+// (localhost'da Vite proxy orqali, Vercel'da vercel.json orqali).
+const API_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '').replace(/\/api$/, '');
+
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));
 
 async function request(method, url, body) {
-  const res = await fetch(`/api${url}`, {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch(`${API_URL}/api${url}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error("Server bilan aloqa yo'q. Internetni tekshirib, qayta urinib ko'ring");
+  }
   let data = null;
-  try { data = await res.json(); } catch { /* bo'sh javob */ }
+  try { data = await res.json(); } catch { /* bo'sh yoki JSON bo'lmagan javob */ }
   if (res.status === 401 && url !== '/auth/login') {
     setToken(null);
     window.dispatchEvent(new Event('auth:logout'));
   }
-  if (!res.ok) throw new Error(data?.error || `Xatolik (${res.status})`);
+  if (!res.ok) {
+    if (data?.error) throw new Error(data.error);
+    // JSON'siz 404 — so'rov umuman serverga yetmagan (masalan, sayt Vercel'da, server ulanmagan)
+    if (res.status === 404) throw new Error('Server topilmadi (404): sayt serverga ulanmagan');
+    if (res.status >= 500) throw new Error(`Server ishlamayapti (${res.status}). Birozdan keyin qayta urinib ko'ring`);
+    throw new Error(`Xatolik (${res.status})`);
+  }
   return data;
 }
 
