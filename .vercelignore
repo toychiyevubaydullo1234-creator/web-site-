@@ -1,0 +1,10 @@
+# Vercel'ga yuklanmaydi: paketlar, build, mahalliy baza va maxfiy sozlamalar
+node_modules
+client/dist
+server/data
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+*.log

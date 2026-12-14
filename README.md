@@ -76,61 +76,57 @@ Birinchi ishga tushishda namunaviy guruhlar va o'quvchilar yaratiladi (`SEED_DEM
 
 Tokenni `server/.env` dagi `TELEGRAM_BOT_TOKEN` ga ham yozishingiz mumkin.
 
-## Internetga joylash
+## Internetga joylash (Vercel)
 
-Platforma ikki qismdan iborat, ikkalasi ham internetda bo'lishi kerak:
-- **Sayt (React)** — Vercel'da (`client` papkasi).
-- **Server (API, baza, Telegram bot)** — doim yoqilib turadigan Node.js hostingda. Vercel serverni ishlata olmaydi: bot to'xtovsiz ishlashi va ma'lumotlar diskka saqlanishi kerak. Faqat Vercel'ga qo'yilsa, login "Server topilmadi (404)" xatosini beradi.
+Butun platforma — sayt, API va Telegram bot — bitta Vercel loyihasida ishlaydi:
+- **Sayt**: `client/dist` (statik fayllar).
+- **API**: `api/index.js` serverless funksiyasi (`server/src/app.js` ni ishga tushiradi).
+- **Baza**: Neon Postgres (`DATABASE_URL`). Vercel'da disk saqlanmaydi, shuning uchun baza majburiy.
+- **Bot**: webhook rejimida — Telegram xabarlarni `/api/telegram/webhook` ga yuboradi. Webhook birinchi so'rovda o'zi o'rnatiladi.
 
-### 1. Server — Railway
-1. [railway.com](https://railway.com) → GitHub bilan kiring → **New Project → Deploy from GitHub repo** → shu repo.
-2. Servis **Settings → Root Directory**: `server`.
-3. **Variables**:
+Sozlash (bir marta):
+1. Vercel'da loyiha: **Root Directory** bo'sh (repo ildizi), qolgan sozlamalar `vercel.json` da.
+2. **Storage → Create Database → Neon** (Free), loyihaga ulang — `DATABASE_URL` o'zi qo'shiladi.
+3. **Settings → Environment Variables** (Production):
 
    | O'zgaruvchi | Qiymat |
    |---|---|
-   | `PORT` | `4500` |
-   | `DATA_DIR` | `/data` |
    | `TELEGRAM_BOT_TOKEN` | bot tokeni |
    | `ADMIN_PASSWORD` | kuchli parol (`admin123` emas!) |
-   | `SEED_DEMO` | `false` (demo ma'lumotlar kerak bo'lsa `true`) |
+   | `JWT_SECRET` | uzun tasodifiy matn |
+   | `SEED_DEMO` | `true` — demo ma'lumotlar, `false` — bo'sh baza |
 
-4. Servisga **Volume** qo'shing, mount path: `/data`. Busiz server qayta ishga tushganda barcha ma'lumotlar o'chib ketadi.
-5. **Settings → Networking → Generate Domain**, port: `4500`.
-6. Tekshirish: `https://<server-manzili>/api/health` → `{"ok":true}`.
+4. Deploy: `vercel deploy --prod` (yoki GitHub ulangan bo'lsa — `git push`).
+5. Tekshirish: `https://<sayt>/api/health` → `{"ok":true,"db":"postgres"}`.
 
-`JWT_SECRET` berilmasa, server uni o'zi yaratib bazada saqlaydi.
+Funksiyalar va baza Frankfurt'da (`fra1`) — O'zbekistonga yaqin. Sanalar `Asia/Tashkent` vaqti bilan hisoblanadi (`APP_TZ` bilan o'zgartiriladi).
 
-Render'ning bepul tarifi faqat sinab ko'rish uchun yaraydi: 15 daqiqa ishlatilmasa server uxlaydi (bot javob bermaydi) va qayta yoqilganda ma'lumotlar o'chadi.
+Bitta bot tokeni bilan faqat bitta joyda ishlaydi. Bot internetda (webhook) ishlayotganda kompyuterdagi `npm run dev` botni ishga tushirmaydi — saytning o'zi esa lokal ishlayveradi.
 
-### 2. Saytni serverga ulash — Vercel
-1. Vercel loyihasida **Root Directory**: `client` (`client/vercel.json` sahifalarni to'g'ri ochadi).
-2. **Settings → Environment Variables**: `VITE_API_URL` = `https://<server-manzili>`.
-3. **Deployments → Redeploy**.
-
-Internetdagi saytda demo login/parollar ko'rsatilmaydi. Kerak bo'lsa Vercel'da `VITE_SHOW_DEMO=true` qo'shing.
-
-Bitta bot tokeni bilan faqat bitta server ishlay oladi. Server internetda ishga tushgach, kompyuterdagi `npm run dev` ni to'xtating yoki lokal `server/.env` dan tokenni olib tashlang.
-
-### Hammasi bitta serverda (Vercel'siz)
-Server React build'ni o'zi ham beradi:
+### Boshqa hosting (VPS, Railway)
+Doim ishlaydigan serverda baza faylda saqlanadi, bot long polling bilan ishlaydi:
 
 ```bash
 npm run install:all && npm run build   # client/dist yaratiladi
 npm start                              # sayt + API bitta portda (4500)
 ```
 
+Railway'da: Root Directory `server`, volume `/data` va `DATA_DIR=/data`. `DATABASE_URL` berilsa, istalgan joyda Postgres ishlatiladi.
+
 ## Tuzilma
 
 ```
+api/index.js         Vercel serverless funksiyasi
 server/src/
-  index.js           Express server
+  app.js             Express ilova (umumiy)
+  index.js           Oddiy server (kompyuter, VPS)
   routes.js          REST API (admin va o'qituvchi)
   student-routes.js  O'quvchi kabineti API
   telegram.js        Bot: long polling, login/parol, menyu, xabar navbati
   services.js        Reyting, statistika, imtihonlar, coin balansi
   auth.js            JWT, rollar, urinishlar cheklovi
-  db.js              JSON fayl ombori
+  db.js              Ma'lumotlar: JSON fayl yoki Postgres (Neon)
+  runtime.js         Vercel yordamchilari
   seed.js            Boshlang'ich ma'lumotlar
 client/src/
   pages/        Dashboard, Groups, GroupDetail (jurnal), Students, Teachers,

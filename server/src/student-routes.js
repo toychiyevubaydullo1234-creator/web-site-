@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { data, save, uid, today } from './db.js';
+import { data, save, uid, today, isoDaysAgo } from './db.js';
 import { requireStudent } from './auth.js';
 import {
   leaderboard, rankOf, attendanceStats, avgActivity, studentExamResults, periodStats,
@@ -10,11 +10,6 @@ import * as tg from './telegram.js';
 /** O'quvchi kabineti: faqat o'z ma'lumotlarini ko'radi */
 const r = Router();
 r.use(requireStudent);
-
-const isoDaysAgo = (n) => {
-  const d = new Date(Date.now() - n * 864e5);
-  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-};
 
 r.get('/overview', (req, res) => {
   const s = req.student;

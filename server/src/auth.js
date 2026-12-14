@@ -21,20 +21,29 @@ export function signStudentToken(st) {
   return jwt.sign({ id: st.id, role: 'student', v: st.pwVersion || 0 }, secret(), { expiresIn: '30d' });
 }
 
-/** Oddiy brute-force himoyasi: 15 daqiqada 8 ta xato urinish */
-const fails = new Map();
+/** Oddiy brute-force himoyasi: 15 daqiqada 8 ta xato urinish (bazada — serverless nusxalar uchun ham) */
+const WINDOW = 15 * 60e3;
+const findFail = (key) => data.authFails.find((f) => f.id === key);
+function dropFail(key) {
+  const i = data.authFails.findIndex((f) => f.id === key);
+  if (i >= 0) { data.authFails.splice(i, 1); save(); }
+}
 export function tooManyAttempts(key) {
-  const f = fails.get(key);
+  const f = findFail(key);
   if (!f) return false;
-  if (Date.now() - f.first > 15 * 60e3) { fails.delete(key); return false; }
+  if (Date.now() - f.first > WINDOW) { dropFail(key); return false; }
   return f.count >= 8;
 }
 export function registerFail(key) {
-  const f = fails.get(key);
-  if (!f || Date.now() - f.first > 15 * 60e3) fails.set(key, { count: 1, first: Date.now() });
-  else f.count++;
+  for (let i = data.authFails.length - 1; i >= 0; i--) {
+    if (Date.now() - data.authFails[i].first > WINDOW) data.authFails.splice(i, 1);
+  }
+  const f = findFail(key);
+  if (f) f.count++;
+  else data.authFails.push({ id: key, count: 1, first: Date.now() });
+  save();
 }
-export const clearFails = (key) => fails.delete(key);
+export const clearFails = (key) => dropFail(key);
 
 export function publicUser(u) {
   if (!u) return null;

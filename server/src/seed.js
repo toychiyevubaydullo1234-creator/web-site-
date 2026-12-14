@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { data, saveSync, uid, makeStudentLogin } from './db.js';
+import { data, save, uid, makeStudentLogin, isoDate } from './db.js';
 
 /** Birinchi ishga tushishda admin va (ixtiyoriy) namunaviy ma'lumotlar yaratadi */
 export function seed() {
@@ -14,7 +14,7 @@ export function seed() {
   });
   console.log(`👤 Admin yaratildi: ${process.env.ADMIN_USERNAME || 'admin'} / ${process.env.ADMIN_PASSWORD || 'admin123'}`);
 
-  if (String(process.env.SEED_DEMO ?? 'true') !== 'true') return saveSync();
+  if (String(process.env.SEED_DEMO ?? 'true') !== 'true') return save();
 
   const teacher = {
     id: uid(), role: 'teacher', name: 'Dilnoza Karimova', username: 'teacher',
@@ -54,7 +54,7 @@ export function seed() {
   for (let i = 20; i >= 1; i--) {
     const d = new Date(Date.now() - i * 864e5);
     if (d.getDay() === 0) continue;
-    if (i % 2 === 0) lessonDates.push(new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10));
+    if (i % 2 === 0) lessonDates.push(isoDate(d));
   }
 
   names.forEach(([name, parent], i) => {
@@ -107,5 +107,5 @@ export function seed() {
   );
 
   console.log("🌱 Namunaviy ma'lumotlar qo'shildi (o'qituvchi: teacher / teacher123, o'quvchilar paroli: 123456)");
-  saveSync();
+  save();
 }

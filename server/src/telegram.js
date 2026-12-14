@@ -1,5 +1,7 @@
 import bcrypt from 'bcryptjs';
-import { data, save, uid, today } from './db.js';
+import crypto from 'node:crypto';
+import { data, save, uid, today, isoDaysAgo, exclusive, sync } from './db.js';
+import { IS_VERCEL, keepAlive } from './runtime.js';
 import {
   STATUS, leaderboard, rankOf, attendanceStats, avgActivity, findAttendance, findActivity, coinsOnDate,
   groupExams, examRank, studentExamResults, periodStats, activeRewards, availableCoins, studentProfile,
@@ -7,7 +9,19 @@ import {
 
 const API = 'https://api.telegram.org/bot';
 
-const state = { generation: 0, running: false, connected: false, lastError: '', botName: '' };
+const state = { generation: 0, running: false, connected: false, lastError: '', botName: '', mode: '' };
+
+/*
+ * Ikki rejim:
+ *  - polling: oddiy server doim ishlaydi va Telegram'dan xabarlarni o'zi so'raydi (kompyuter, VPS).
+ *  - webhook: Vercel — Telegram har bir xabarni /api/telegram/webhook manziliga yuboradi.
+ */
+const WEBHOOK_MODE = IS_VERCEL || process.env.TELEGRAM_MODE === 'webhook';
+export const WEBHOOK_PATH = '/api/telegram/webhook';
+const publicUrl = () => (process.env.PUBLIC_URL
+  || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '')).replace(/\/+$/, '');
+/** Telegram webhook so'rovlarini tekshirish uchun maxfiy kalit (tokendan hosil qilinadi) */
+const webhookSecret = () => crypto.createHash('sha256').update('edu-webhook:' + currentToken()).digest('hex').slice(0, 48);
 
 const currentToken = () => data.settings.botToken || process.env.TELEGRAM_BOT_TOKEN || '';
 
@@ -18,6 +32,7 @@ export const botStatus = () => ({
   botUsername: data.settings.botUsername || '',
   botName: state.botName,
   hasToken: !!currentToken(),
+  mode: state.mode || (WEBHOOK_MODE ? 'webhook' : 'polling'),
 });
 
 const esc = (s = '') => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -30,10 +45,6 @@ const BLANK = '⁣';
 const SEP = '\n\n───────────\n\n';
 const WEEKDAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
 const MONTHS = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
-const isoDaysAgo = (n) => {
-  const d = new Date(Date.now() - n * 864e5);
-  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-};
 const wd = (iso) => WEEKDAYS[new Date(iso + 'T12:00:00').getDay()];
 const WD_SHORT = ['Ya', 'Du', 'Se', 'Cho', 'Pa', 'Ju', 'Sha'];
 const wdShort = (iso) => WD_SHORT[new Date(iso + 'T12:00:00').getDay()];
@@ -82,7 +93,7 @@ const CANCEL_KEYBOARD = { keyboard: [[{ text: '❌ Bekor qilish' }]], resize_key
 /* ───────────────────────── Yuborish navbati ───────────────────────── */
 
 const queue = [];
-let draining = false;
+let draining = null;
 
 function logNotification(entry) {
   data.notifications.unshift({ id: uid(), createdAt: new Date().toISOString(), ...entry });
@@ -93,14 +104,20 @@ function logNotification(entry) {
 /** markup: 'main' | 'remove' | 'cancel' | undefined */
 export function sendMessage(chatId, text, { studentId = null, type = 'info', markup } = {}) {
   queue.push({ chatId, text, studentId, type, markup });
-  drain();
+  keepAlive(drain());
 }
 
 const MARKUPS = { main: MAIN_KEYBOARD, remove: REMOVE_KEYBOARD, cancel: CANCEL_KEYBOARD };
 
-async function drain() {
-  if (draining) return;
-  draining = true;
+function drain() {
+  draining ||= drainLoop().finally(() => {
+    draining = null;
+    if (queue.length) keepAlive(drain());
+  });
+  return draining;
+}
+
+async function drainLoop() {
   while (queue.length) {
     const job = queue.shift();
     try {
@@ -121,7 +138,6 @@ async function drain() {
     }
     await sleep(45);
   }
-  draining = false;
 }
 
 export function notifyParents(student, text, type) {
@@ -135,11 +151,21 @@ export function notifyParents(student, text, type) {
 
 const pending = new Map();
 function debounce(key, ms, fn) {
-  const prev = pending.get(key);
-  if (prev) clearTimeout(prev.timer);
-  const entry = prev || {};
-  entry.timer = setTimeout(() => { pending.delete(key); fn(entry); }, ms);
-  pending.set(key, entry);
+  let entry = pending.get(key);
+  if (entry) clearTimeout(entry.timer);
+  else {
+    entry = {};
+    entry.done = new Promise((resolve) => { entry.resolve = resolve; });
+    pending.set(key, entry);
+  }
+  entry.timer = setTimeout(() => {
+    pending.delete(key);
+    exclusive(async () => { await sync(); fn(entry); })
+      .catch((e) => console.error('Bildirishnoma xatosi:', e.message))
+      .then(() => drain())
+      .finally(entry.resolve);
+  }, ms);
+  keepAlive(entry.done);
   return entry;
 }
 
@@ -398,7 +424,28 @@ const SECTIONS = {
 
 /* ───────────────────────── Login / parol orqali kirish ───────────────────────── */
 
-const sessions = new Map(); // chatId -> { step: 'login'|'password', login, fails, blockedUntil }
+// chatId -> { step: 'login'|'password', login, fails, blockedUntil } — bazada saqlanadi
+const sessions = {
+  get(chatId) {
+    const s = data.botSessions.find((x) => x.id === String(chatId));
+    if (!s) return undefined;
+    const { id, updatedAt, ...rest } = s;
+    return rest;
+  },
+  set(chatId, value) {
+    const rec = { ...value, id: String(chatId), updatedAt: new Date().toISOString() };
+    const i = data.botSessions.findIndex((x) => x.id === rec.id);
+    if (i >= 0) data.botSessions[i] = rec; else data.botSessions.push(rec);
+    // 30 kundan eski sessiyalarni tozalash
+    const old = new Date(Date.now() - 30 * 864e5).toISOString();
+    for (let k = data.botSessions.length - 1; k >= 0; k--) if (data.botSessions[k].updatedAt < old) data.botSessions.splice(k, 1);
+    save();
+  },
+  delete(chatId) {
+    const i = data.botSessions.findIndex((x) => x.id === String(chatId));
+    if (i >= 0) { data.botSessions.splice(i, 1); save(); }
+  },
+};
 
 const linkedStudents = (chatId) =>
   data.students.filter((s) => s.active !== false && (s.parents || []).some((p) => p.chatId === chatId));
@@ -527,26 +574,110 @@ async function handleMessage(msg) {
 
 /* ───────────────────────── Long polling ───────────────────────── */
 
+const COMMANDS = {
+  commands: [
+    { command: 'start', description: 'Boshlash / kirish' },
+    { command: 'add', description: "Farzand qo'shish" },
+    { command: 'logout', description: 'Chiqish' },
+  ],
+};
+
+async function identify() {
+  const me = await api('getMe');
+  state.botName = me.first_name;
+  if (data.settings.botUsername !== me.username) {
+    data.settings.botUsername = me.username;
+    save();
+  }
+  return me;
+}
+
+/** Webhook rejimi: Telegram xabarlarni shu serverga yuboradi */
+async function startWebhook() {
+  state.mode = 'webhook';
+  const base = publicUrl();
+  try {
+    if (process.env.VERCEL_ENV === 'preview') throw new Error("Preview deploy: bot faqat production'da ulanadi");
+    if (!base) throw new Error('Sayt manzili aniqlanmadi (PUBLIC_URL)');
+    const me = await identify();
+    const url = base + WEBHOOK_PATH;
+    await api('setWebhook', {
+      url, secret_token: webhookSecret(), allowed_updates: ['message'], max_connections: 20,
+    });
+    await api('setMyCommands', COMMANDS).catch(() => {});
+    state.connected = true;
+    state.running = true;
+    console.log(`🤖 Telegram bot (webhook): @${me.username} → ${url}`);
+  } catch (e) {
+    state.lastError = e.message;
+    console.error('Telegram bot xatosi:', e.message);
+  }
+  return botStatus();
+}
+
+let ensured = null;
+/** Vercel: har nusxada bir marta — webhook to'g'ri o'rnatilganini tekshiradi */
+export function ensureBot() {
+  if (!WEBHOOK_MODE) return Promise.resolve(botStatus());
+  ensured ||= (async () => {
+    if (!currentToken()) { state.running = state.connected = false; return botStatus(); }
+    try {
+      const info = await api('getWebhookInfo');
+      if (info.url && info.url === publicUrl() + WEBHOOK_PATH) {
+        await identify();
+        state.mode = 'webhook';
+        state.running = state.connected = true;
+        const recent = info.last_error_date && Date.now() / 1000 - info.last_error_date < 600;
+        state.lastError = recent ? info.last_error_message || '' : '';
+        return botStatus();
+      }
+    } catch (e) {
+      state.lastError = e.message;
+      return botStatus();
+    }
+    return startWebhook();
+  })();
+  ensured.then((st) => { if (!st.running) ensured = null; }); // xato bo'lsa keyingi safar qayta urinadi
+  return ensured;
+}
+
+/** POST /api/telegram/webhook */
+export async function handleWebhook(req, res) {
+  if (!currentToken() || req.get('x-telegram-bot-api-secret-token') !== webhookSecret()) {
+    return res.status(401).json({ ok: false });
+  }
+  const update = req.body || {};
+  if (update.message) {
+    try { await handleMessage(update.message); } catch (e) { console.error('Bot handler:', e); }
+  }
+  res.json({ ok: true });
+}
+
 export async function startBot() {
   const gen = ++state.generation;
   state.running = false;
   state.connected = false;
   state.lastError = '';
+  ensured = null;
   if (!currentToken()) return botStatus();
+  if (WEBHOOK_MODE) {
+    const st = await startWebhook();
+    if (st.running) ensured = Promise.resolve(st);
+    return st;
+  }
 
+  state.mode = 'polling';
   try {
-    const me = await api('getMe');
-    data.settings.botUsername = me.username;
-    state.botName = me.first_name;
-    save();
-    await api('deleteWebhook', { drop_pending_updates: false });
-    await api('setMyCommands', {
-      commands: [
-        { command: 'start', description: 'Boshlash / kirish' },
-        { command: 'add', description: "Farzand qo'shish" },
-        { command: 'logout', description: 'Chiqish' },
-      ],
-    }).catch(() => {});
+    const me = await identify();
+    // Bot internetdagi serverda (webhook) ishlayotgan bo'lsa, uni buzmaymiz
+    const info = await api('getWebhookInfo');
+    if (info.url && process.env.TELEGRAM_FORCE_POLLING !== 'true') {
+      state.lastError = `Bot internetdagi serverda ishlayapti (${new URL(info.url).host}). Bu yerda bot o'chiq.`;
+      console.log('🤖 ' + state.lastError);
+      return botStatus();
+    }
+    if (info.url) await api('deleteWebhook', { drop_pending_updates: false });
+    await api('setMyCommands', COMMANDS).catch(() => {});
     state.connected = true;
     state.running = true;
     console.log(`🤖 Telegram bot ishga tushdi: @${me.username}`);
@@ -572,6 +703,13 @@ export async function startBot() {
         if (gen !== state.generation) break;
         state.connected = false;
         state.lastError = e.message;
+        // Bot internetdagi serverga (webhook) o'tkazilgan — bu yerda to'xtaymiz
+        if (/webhook is active/i.test(e.message)) {
+          state.running = false;
+          state.lastError = "Bot internetdagi serverda ishlayapti. Bu yerda bot o'chiq.";
+          console.log('🤖 ' + state.lastError);
+          break;
+        }
         // 409: boshqa joyda ham shu bot ishlayapti
         await sleep(/409|Conflict/.test(e.message) ? 10000 : 4000);
       }

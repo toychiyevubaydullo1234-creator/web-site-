@@ -2,23 +2,33 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { keepAlive } from './runtime.js';
+
+/*
+ * Ma'lumotlar xotirada (`data`) turadi, kod ular bilan sinxron ishlaydi.
+ * Saqlash ikki xil:
+ *  - Fayl (standart): server/data/db.json — kompyuter, VPS, Railway.
+ *  - Postgres (DATABASE_URL berilsa, masalan Neon): Vercel kabi serverless muhit uchun.
+ *    Har bir yozuv alohida qator; har so'rov boshida boshqa nusxalarning o'zgarishlari
+ *    olinadi (sync), oxirida faqat o'zgargan yozuvlar yoziladi (flush).
+ */
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Serverda doimiy disk (volume) ulangan bo'lsa DATA_DIR=/data qilib beriladi, aks holda server/data
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, '..', 'data');
 const FILE = path.join(DATA_DIR, 'db.json');
+const DB_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
+
+/** Postgres rejimi yoqilganmi */
+export const remote = !!DB_URL;
+
+const COLLECTIONS = [
+  'users', 'groups', 'students', 'attendance', 'activity', 'coinTx', 'notifications',
+  'exams', 'rewards', 'redemptions', 'botSessions', 'authFails',
+];
 
 const EMPTY = () => ({
-  users: [],
-  groups: [],
-  students: [],
-  attendance: [],
-  activity: [],
-  coinTx: [],
-  notifications: [],
-  exams: [],
-  rewards: [],
-  redemptions: [],
+  ...Object.fromEntries(COLLECTIONS.map((c) => [c, []])),
   settings: {
     botToken: '',
     botUsername: '',
@@ -27,41 +37,269 @@ const EMPTY = () => ({
   },
 });
 
-function load() {
+/** Butun dastur shu obyekt bilan ishlaydi (havola o'zgarmaydi) */
+export const data = EMPTY();
+
+function replaceAll(parsed) {
+  const base = EMPTY();
+  for (const c of COLLECTIONS) data[c] = Array.isArray(parsed[c]) ? parsed[c] : [];
+  data.settings = { ...base.settings, ...(parsed.settings || {}) };
+}
+
+/** Obyektni havolasini saqlagan holda yangilaydi (eski havolalar ham yangi qiymatni ko'radi) */
+function assignInPlace(target, source) {
+  for (const k of Object.keys(target)) if (!(k in source)) delete target[k];
+  Object.assign(target, source);
+}
+
+function migrate() {
+  let changed = false;
+  for (const st of data.students) {
+    if (st.active !== false && !st.login) { st.login = makeStudentLogin(st.name, st.id); changed = true; }
+  }
+  if (changed) save();
+}
+
+/* ───────────────────────── Navbat (bitta nusxa ichida) ───────────────────────── */
+
+let chain = Promise.resolve();
+/** Ma'lumotni o'zgartiradigan ishlarni ketma-ket bajaradi */
+export function exclusive(fn) {
+  const run = chain.then(fn);
+  chain = run.catch(() => {});
+  return run;
+}
+
+/* ───────────────────────── Fayl rejimi ───────────────────────── */
+
+function loadFile() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  if (!fs.existsSync(FILE)) return EMPTY();
+  if (!fs.existsSync(FILE)) return replaceAll({});
   try {
-    const parsed = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-    const base = EMPTY();
-    return { ...base, ...parsed, settings: { ...base.settings, ...(parsed.settings || {}) } };
+    replaceAll(JSON.parse(fs.readFileSync(FILE, 'utf8')));
   } catch (e) {
     console.error('db.json o\'qib bo\'lmadi, zaxira nusxa saqlanadi:', e.message);
     fs.copyFileSync(FILE, FILE + '.broken-' + Date.now());
-    return EMPTY();
+    replaceAll({});
   }
 }
 
-export const data = load();
-for (const st of data.students) {
-  if (st.active !== false && !st.login) st.login = makeStudentLogin(st.name, st.id);
-}
-
 let timer = null;
-function writeNow() {
+function writeFile() {
+  clearTimeout(timer);
+  timer = null;
   const tmp = FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
   fs.renameSync(tmp, FILE);
 }
 
-/** Saqlashni 150ms ga kechiktirib, ketma-ket o'zgarishlarni bitta yozuvga birlashtiradi */
+/* ───────────────────────── Postgres rejimi ───────────────────────── */
+
+const SEP = '\u0000';
+const LOCK_ID = 7215034;
+const CHUNK = 900_000; // bitta so'rovdagi JSON hajmi (bayt)
+let sql = null;
+let lastVer = 0;
+let dirty = false;
+let bgFlush = false;
+const snapshot = new Map(); // "col\0id" -> oxirgi saqlangan JSON
+
+async function db() {
+  if (!sql) {
+    const { neon } = await import('@neondatabase/serverless');
+    sql = neon(DB_URL);
+  }
+  return sql;
+}
+
+const lockStmt = (q) => q.query('SELECT pg_advisory_xact_lock($1)', [LOCK_ID]);
+
+async function ensureSchema(q) {
+  await q.transaction([
+    lockStmt(q),
+    q.query('CREATE SEQUENCE IF NOT EXISTS edu_ver_seq'),
+    q.query('CREATE SEQUENCE IF NOT EXISTS edu_pos_seq'),
+    q.query(`CREATE TABLE IF NOT EXISTS edu_records (
+      col TEXT NOT NULL,
+      id TEXT NOT NULL,
+      data JSONB,
+      ver BIGINT NOT NULL DEFAULT nextval('edu_ver_seq'),
+      pos BIGINT NOT NULL DEFAULT nextval('edu_pos_seq'),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (col, id))`),
+    q.query('CREATE INDEX IF NOT EXISTS edu_records_ver_idx ON edu_records (ver)'),
+    // O'chirilgan yozuvlar belgisi 2 kundan keyin tozalanadi
+    q.query("DELETE FROM edu_records WHERE data IS NULL AND updated_at < now() - interval '2 days'"),
+  ]);
+}
+
+async function loadRemote() {
+  const q = await db();
+  await ensureSchema(q);
+  const [[{ v }], rows] = await q.transaction([
+    q.query('SELECT COALESCE(MAX(ver), 0)::text AS v FROM edu_records'),
+    q.query("SELECT col, id, data FROM edu_records WHERE data IS NOT NULL AND col <> 'meta' ORDER BY pos"),
+  ], { isolationLevel: 'RepeatableRead', readOnly: true });
+  const parsed = {};
+  for (const r of rows) {
+    if (r.col === 'settings') parsed.settings = r.data;
+    else (parsed[r.col] ||= []).push(r.data);
+    snapshot.set(r.col + SEP + r.id, JSON.stringify(r.data));
+  }
+  replaceAll(parsed);
+  data.notifications.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  lastVer = Number(v);
+}
+
+function applyRemote({ col, id, data: rec }) {
+  const key = col + SEP + id;
+  const json = rec == null ? null : JSON.stringify(rec);
+  if ((snapshot.get(key) ?? null) === json) return; // o'zimiz yozgan yoki o'zgarmagan
+  if (json == null) snapshot.delete(key); else snapshot.set(key, json);
+  if (col === 'settings') {
+    if (rec) assignInPlace(data.settings, { ...EMPTY().settings, ...rec });
+    return;
+  }
+  const arr = data[col];
+  if (!Array.isArray(arr)) return;
+  const i = arr.findIndex((x) => String(x.id) === id);
+  if (rec == null) { if (i >= 0) arr.splice(i, 1); return; }
+  if (i >= 0) assignInPlace(arr[i], rec);
+  else if (col === 'notifications') arr.unshift(rec);
+  else arr.push(rec);
+}
+
+/** Boshqa nusxalar (serverless instance) yozgan o'zgarishlarni olib keladi */
+export async function sync() {
+  if (!remote) return;
+  if (dirty) await flushRemote(); // avval o'zimizdagi o'zgarishlar
+  const q = await db();
+  const rows = await q.query(
+    'SELECT col, id, data, ver::text AS ver FROM edu_records WHERE ver > $1 AND col <> \'meta\' ORDER BY ver',
+    [lastVer],
+  );
+  for (const r of rows) {
+    lastVer = Math.max(lastVer, Number(r.ver));
+    applyRemote(r);
+  }
+}
+
+function diff() {
+  const upserts = [];
+  const seen = new Set();
+  const check = (col, id, rec) => {
+    const key = col + SEP + id;
+    seen.add(key);
+    const json = JSON.stringify(rec);
+    if (snapshot.get(key) !== json) upserts.push({ key, c: col, i: id, json });
+  };
+  for (const col of COLLECTIONS) {
+    for (const rec of data[col]) if (rec && rec.id != null) check(col, String(rec.id), rec);
+  }
+  check('settings', 'main', data.settings);
+  const deletes = [...snapshot.keys()].filter((k) => !seen.has(k));
+  return { upserts, deletes };
+}
+
+function chunks(items, size) {
+  const out = [];
+  let cur = [], bytes = 0;
+  for (const it of items) {
+    const n = (it.json?.length || 0) + 64;
+    if (cur.length && bytes + n > size) { out.push(cur); cur = []; bytes = 0; }
+    cur.push(it); bytes += n;
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
+async function flushRemote() {
+  if (!dirty) return;
+  dirty = false;
+  const { upserts, deletes } = diff();
+  if (!upserts.length && !deletes.length) return;
+  try {
+    const q = await db();
+    for (const part of chunks(upserts, CHUNK)) {
+      const payload = '[' + part.map((u) => `{"c":${JSON.stringify(u.c)},"i":${JSON.stringify(u.i)},"d":${u.json}}`).join(',') + ']';
+      await q.transaction([
+        lockStmt(q),
+        q.query(`INSERT INTO edu_records (col, id, data)
+          SELECT e->>'c', e->>'i', e->'d' FROM jsonb_array_elements($1::jsonb) AS e
+          ON CONFLICT (col, id) DO UPDATE
+            SET data = EXCLUDED.data, ver = nextval('edu_ver_seq'), updated_at = now()`, [payload]),
+      ]);
+      for (const u of part) snapshot.set(u.key, u.json);
+    }
+    if (deletes.length) {
+      const keys = deletes.map((k) => { const [c, i] = k.split(SEP); return { c, i }; });
+      await q.transaction([
+        lockStmt(q),
+        q.query(`UPDATE edu_records SET data = NULL, ver = nextval('edu_ver_seq'), updated_at = now()
+          WHERE (col, id) IN (SELECT e->>'c', e->>'i' FROM jsonb_array_elements($1::jsonb) AS e)`, [JSON.stringify(keys)]),
+      ]);
+      for (const k of deletes) snapshot.delete(k);
+    }
+  } catch (e) {
+    dirty = true; // keyingi safar qayta uriniladi
+    throw e;
+  }
+}
+
+/** Birinchi ishga tushishni faqat bitta nusxa bajaradi (bo'sh bazaga namunaviy ma'lumot) */
+export async function claimSeed() {
+  if (!remote) return true;
+  const q = await db();
+  const rows = await q.query(
+    "INSERT INTO edu_records (col, id, data) VALUES ('meta', 'seed', $1::jsonb) ON CONFLICT DO NOTHING RETURNING id",
+    [JSON.stringify({ at: new Date().toISOString() })],
+  );
+  if (rows.length) return true;
+  // Boshqa nusxa to'ldiryapti — tugashini kutamiz
+  for (let i = 0; i < 20 && !data.users.length; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    await sync();
+  }
+  return !data.users.length; // u nusxa to'xtab qolgan bo'lsa — o'zimiz to'ldiramiz
+}
+
+/* ───────────────────────── Umumiy API ───────────────────────── */
+
+let readyPromise = null;
+/** Ma'lumotlarni yuklaydi (har nusxada bir marta) */
+export function initStore() {
+  readyPromise ||= (async () => {
+    if (remote) await loadRemote();
+    else loadFile();
+    migrate();
+  })().catch((e) => { readyPromise = null; throw e; });
+  return readyPromise;
+}
+
+/** O'zgarishni saqlashga belgilaydi */
 export function save() {
-  clearTimeout(timer);
-  timer = setTimeout(writeNow, 150);
+  if (!remote) {
+    clearTimeout(timer);
+    timer = setTimeout(writeFile, 150);
+    return;
+  }
+  dirty = true;
+  // So'rovdan tashqaridagi o'zgarishlar (masalan, bot xabarlari jurnali) ham saqlansin
+  if (!bgFlush) {
+    bgFlush = true;
+    keepAlive(exclusive(async () => { bgFlush = false; await flushRemote(); })
+      .catch((e) => console.error('Saqlash xatosi:', e.message)));
+  }
+}
+
+/** Kutilayotgan o'zgarishlarni darhol yozadi */
+export async function flush() {
+  if (!remote) { if (timer) writeFile(); return; }
+  await flushRemote();
 }
 
 export function saveSync() {
-  clearTimeout(timer);
-  writeNow();
+  if (!remote) writeFile();
 }
 
 export const uid = () => crypto.randomUUID();
@@ -92,8 +330,12 @@ export function makeStudentLogin(name, exceptId = null) {
 /** 6 xonali oson parol (ota-onalar telefondan oson kiritishi uchun) */
 export const makePassword = () => String(crypto.randomInt(100000, 1000000));
 
-export const today = () => {
-  const d = new Date();
-  const tz = d.getTimezoneOffset() * 60000;
-  return new Date(d - tz).toISOString().slice(0, 10);
-};
+/* ───────────── Sanalar: server qayerda bo'lmasin, o'quv markaz vaqti bilan ───────────── */
+
+const TZ = process.env.APP_TZ || 'Asia/Tashkent';
+const dateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** Sana YYYY-MM-DD (o'quv markaz vaqt mintaqasida) */
+export const isoDate = (d = new Date()) => dateFmt.format(d);
+export const today = () => isoDate();
+export const isoDaysAgo = (n) => isoDate(new Date(Date.now() - n * 864e5));

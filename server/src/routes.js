@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { data, save, uid, today, makeStudentLogin, makePassword } from './db.js';
+import { data, save, uid, today, isoDaysAgo, makeStudentLogin, makePassword } from './db.js';
 import {
   signToken, signStudentToken, publicUser, requireAuth, requireAdmin, requireStaff,
   tooManyAttempts, registerFail, clearFails,
@@ -81,8 +81,7 @@ r.get('/dashboard', (req, res) => {
   const todayAtt = data.attendance.filter((a) => a.date === d && sIds.has(a.studentId));
   const days = [];
   for (let i = 6; i >= 0; i--) {
-    const day = new Date(Date.now() - i * 864e5);
-    const iso = new Date(day - day.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const iso = isoDaysAgo(i);
     const rows = data.attendance.filter((a) => a.date === iso && sIds.has(a.studentId));
     days.push({
       date: iso,
@@ -749,7 +748,8 @@ r.put('/redemptions/:id', requireAdmin, (req, res) => {
 
 /* ───────────────────────── Telegram (admin) ───────────────────────── */
 
-r.get('/telegram', requireAdmin, (req, res) => {
+r.get('/telegram', requireAdmin, wrap(async (req, res) => {
+  await tg.ensureBot().catch(() => {});
   const token = data.settings.botToken || process.env.TELEGRAM_BOT_TOKEN || '';
   res.json({
     status: tg.botStatus(),
@@ -768,7 +768,7 @@ r.get('/telegram', requireAdmin, (req, res) => {
       linkedParents: data.students.reduce((s, x) => s + (x.active !== false ? (x.parents || []).length : 0), 0),
     },
   });
-});
+}));
 
 r.put('/telegram', requireAdmin, wrap(async (req, res) => {
   if (req.body.instantNotify !== undefined) data.settings.instantNotify = !!req.body.instantNotify;

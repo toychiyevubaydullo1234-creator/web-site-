@@ -1,4 +1,4 @@
-import { data } from './db.js';
+import { data, isoDaysAgo } from './db.js';
 
 export const STATUS = {
   present: { label: 'Keldi', emoji: '✅' },
@@ -24,7 +24,7 @@ export function rankOf(student) {
 }
 
 export function attendanceStats(studentId, days = 30) {
-  const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+  const since = isoDaysAgo(days);
   const rows = data.attendance.filter((a) => a.studentId === studentId && a.date >= since);
   const present = rows.filter((r) => r.status === 'present').length;
   const excused = rows.filter((r) => r.status === 'excused').length;
@@ -34,7 +34,7 @@ export function attendanceStats(studentId, days = 30) {
 }
 
 export function avgActivity(studentId, days = 30) {
-  const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+  const since = isoDaysAgo(days);
   const rows = data.activity.filter((a) => a.studentId === studentId && a.date >= since);
   if (!rows.length) return null;
   return Math.round((rows.reduce((s, r) => s + r.score, 0) / rows.length) * 10) / 10;
