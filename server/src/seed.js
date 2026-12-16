@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { data, save, uid, makeStudentLogin, isoDate } from './db.js';
+import { data, save, uid, makeLogin, isoDate } from './db.js';
 
 /** Birinchi ishga tushishda admin va (ixtiyoriy) namunaviy ma'lumotlar yaratadi */
 export function seed() {
@@ -66,7 +66,7 @@ export function seed() {
       birthDate: '', note: '', coins: 0, parents: [], createdAt: now,
       passwordHash: demoHash,
     };
-    s.login = makeStudentLogin(name);
+    s.login = makeLogin(name);
     data.students.push(s);
 
     const reliability = 0.6 + ((i * 37) % 40) / 100;

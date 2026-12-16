@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { X, AlertTriangle } from 'lucide-react';
+import { cloneElement, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { X, AlertTriangle, ArrowLeft } from 'lucide-react';
 
 /* ───────────── Helpers ───────────── */
 export const GROUP_COLORS = {
@@ -75,28 +75,135 @@ export function Coin({ value, size }) {
   );
 }
 
-export function Modal({ open, onClose, title, subtitle, children, footer, wide }) {
+const sheets = []; // ochiq oynalar: Escape eng ustidagisini yopadi
+
+function lockScroll(on) {
+  const root = document.documentElement;
+  const bar = window.innerWidth - root.clientWidth; // kompyuterda aylantirgich yo'qolganda sahifa surilmasin
+  document.body.style.paddingRight = on && bar > 0 ? `${bar}px` : '';
+  root.style.overflow = on ? 'hidden' : '';
+}
+
+const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)';
+
+/**
+ * Oyna: kompyuterda markazda, telefonda pastdan chiqadi va sarlavhasidan surib yopiladi.
+ * dismissible={false} — faqat tugmasi bilan yopiladi, chetini bosib qo'yganda ichidagi narsa yo'qolmaydi.
+ */
+export function Sheet({ open, onClose, label, wide, dismissible = true, children }) {
+  const box = useRef(null);
+  const opener = useRef(null);
+  const wasOpen = useRef(false);
+  const shown = useRef(null);
+  const drag = useRef(null);
+  const pressed = useRef(false);
+  const latest = useRef(null);
+  const [mounted, setMounted] = useState(open);
+
+  latest.current = { onClose, dismissible };
+  if (open) shown.current = children; // yopilayotganda oxirgi ko'rinish turadi
+  if (open && !wasOpen.current) opener.current = document.activeElement;
+  wasOpen.current = open;
+  if (open && !mounted) setMounted(true);
+
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e) => e.key === 'Escape' && onClose?.();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-  if (!open) return null;
+    if (open || !mounted) return undefined;
+    const t = setTimeout(() => setMounted(false), 200); // styles.css dagi .closing vaqti
+    return () => clearTimeout(t);
+  }, [open, mounted]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const id = {};
+    if (sheets.push(id) === 1) lockScroll(true);
+    Object.assign(box.current.style, { transform: '', transition: '' }); // surib yopilgan oyna qayta ochilsa
+    if (!box.current.contains(document.activeElement)) box.current.focus({ preventScroll: true });
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || sheets[sheets.length - 1] !== id) return;
+      e.stopPropagation(); // ostidagi o'quvchi kartasi qo'shilib yopilmasin
+      if (latest.current.dismissible) latest.current.onClose?.();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      sheets.splice(sheets.indexOf(id), 1);
+      if (!sheets.length) lockScroll(false);
+      opener.current?.focus?.({ preventScroll: true });
+    };
+  }, [open]);
+
+  if (!mounted) return null;
+
+  const clickOutside = (e) => {
+    if (!pressed.current || e.target !== e.currentTarget) return;
+    if (dismissible) onClose?.();
+    else box.current.animate?.([{ transform: 'scale(1.015)' }, { transform: 'none' }], 180);
+  };
+  const dragStart = (e) => {
+    if (e.pointerType === 'mouse' || !e.target.closest('.modal-head') || e.target.closest('button')) return;
+    if (!window.matchMedia('(max-width: 640px)').matches) return;
+    drag.current = { y: e.clientY, at: e.timeStamp };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const dragMove = (e) => {
+    if (!drag.current) return;
+    const dy = Math.max(0, e.clientY - drag.current.y);
+    e.currentTarget.style.transition = 'none';
+    e.currentTarget.style.transform = `translateY(${dismissible ? dy : Math.sqrt(dy) * 2}px)`;
+  };
+  const dragEnd = (e) => {
+    if (!drag.current) return;
+    const dy = e.clientY - drag.current.y;
+    const fast = dy / Math.max(1, e.timeStamp - drag.current.at) > 0.6;
+    drag.current = null;
+    if (e.type === 'pointerup' && dismissible && (dy > 110 || (dy > 30 && fast))) { onClose?.(); return; }
+    e.currentTarget.style.transition = '';
+    e.currentTarget.style.transform = '';
+  };
+  const keepFocus = (e) => {
+    if (e.key !== 'Tab') return;
+    const items = [...box.current.querySelectorAll(FOCUSABLE)].filter((x) => x.offsetParent);
+    const edge = e.shiftKey ? items[0] : items[items.length - 1];
+    if (document.activeElement === edge || document.activeElement === box.current) {
+      e.preventDefault();
+      (e.shiftKey ? items[items.length - 1] : items[0])?.focus();
+    }
+  };
+
   return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
-      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="modal-head">
-          <div>
-            <h2>{title}</h2>
-            {subtitle && <p>{subtitle}</p>}
-          </div>
-          <button className="icon-btn plain sm" onClick={onClose} aria-label="Yopish"><X size={18} /></button>
-        </div>
-        <div className="modal-body">{children}</div>
-        {footer && <div className="modal-foot">{footer}</div>}
+    <div className={`overlay ${open ? '' : 'closing'}`} onMouseDown={(e) => { pressed.current = e.target === e.currentTarget; }} onClick={clickOutside}>
+      <div
+        ref={box} className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}
+        onKeyDown={keepFocus} onPointerDown={dragStart} onPointerMove={dragMove} onPointerUp={dragEnd} onPointerCancel={dragEnd}
+      >
+        {shown.current}
       </div>
     </div>
+  );
+}
+
+/** Oyna sarlavhasi. lead — oldidagi avatar, onBack — orqaga tugmasi */
+export function SheetHead({ title, subtitle, lead, onBack, onClose }) {
+  return (
+    <div className="modal-head">
+      {onBack && <button type="button" className="icon-btn plain" onClick={onBack} aria-label="Orqaga"><ArrowLeft size={20} /></button>}
+      {lead}
+      <div className="modal-title">
+        <h2>{title}</h2>
+        {subtitle && <p>{subtitle}</p>}
+      </div>
+      <button type="button" className="icon-btn plain" onClick={onClose} aria-label="Yopish"><X size={20} /></button>
+    </div>
+  );
+}
+
+export function Modal({ open, onClose, title, subtitle, children, footer, wide }) {
+  return (
+    <Sheet open={open} onClose={onClose} label={title} wide={wide}>
+      <SheetHead title={title} subtitle={subtitle} onClose={onClose} />
+      <div className="modal-body">{children}</div>
+      {footer && <div className="modal-foot">{footer}</div>}
+    </Sheet>
   );
 }
 
@@ -121,12 +228,29 @@ export function Confirm({ open, title, text, confirmText = "O'chirish", onConfir
   );
 }
 
-export function Field({ label, hint, children, className = '' }) {
+const CONTROLS = ['input', 'select', 'textarea'];
+
+/**
+ * Forma maydoni. Yorliq quti ichida turadi: bosish joyi katta, yozganda ham ko'rinadi, telefonda joy tejaladi.
+ * Ichida bitta input/select/textarea bo'lmasa (rang tanlash kabi), yorliq tepada chiqadi.
+ * action — quti o'ng chetidagi tugma yoki belgi.
+ */
+export function Field({ label, hint, error, action, children, className = '' }) {
+  const id = useId();
+  const note = error || hint;
+  const control = CONTROLS.includes(children?.type);
   return (
-    <div className={`field ${className}`}>
-      {label && <label>{label}</label>}
-      {children}
-      {hint && <span className="hint">{hint}</span>}
+    <div className={`field ${error ? 'bad' : ''} ${className}`}>
+      {control ? (
+        <div className={`field-box for-${children.type}`}>
+          <label>
+            <span>{label}</span>
+            {cloneElement(children, { 'aria-invalid': error ? true : undefined, 'aria-describedby': note ? id : undefined })}
+          </label>
+          {action}
+        </div>
+      ) : <><span className="field-label">{label}</span>{children}</>}
+      {note && <span id={id} className="hint" role={error ? 'alert' : undefined}>{note}</span>}
     </div>
   );
 }

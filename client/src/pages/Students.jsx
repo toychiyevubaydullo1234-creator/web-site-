@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { GraduationCap, Plus, Search, Send, Star } from 'lucide-react';
 import { api } from '../api';
 import { Avatar, Coin, Empty, Skeleton, useFetch } from '../components/ui';
@@ -12,7 +13,7 @@ export default function Students() {
   const [groupId, setGroupId] = useState('');
   const [tg, setTg] = useState('');
   const [sort, setSort] = useState('name');
-  const [open, setOpen] = useState(null);
+  const [open, setOpen] = useState(useLocation().state?.open || null); // «Hisoblar» bo'limidan kartaga o'tish
   const [add, setAdd] = useState(false);
 
   const list = useMemo(() => {

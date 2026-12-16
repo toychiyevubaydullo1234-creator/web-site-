@@ -84,6 +84,7 @@ export function GroupForm({ open, onClose, group, onSaved }) {
 }
 
 export function StudentForm({ open, onClose, student, defaultGroupId, onSaved }) {
+  const { isAdmin } = useAuth();
   const toast = useToast();
   const [f, setF] = useState({});
   const [groups, setGroups] = useState([]);
@@ -113,8 +114,8 @@ export function StudentForm({ open, onClose, student, defaultGroupId, onSaved })
     setError('');
     try {
       const saved = student ? await api.put(`/students/${student.id}`, f) : await api.post('/students', f);
-      toast.success(student ? "Ma'lumotlar yangilandi" : "Yangi o'quvchi qo'shildi");
-      if (saved.credentials) setCreds({ name: saved.name, credentials: saved.credentials });
+      toast.success(student ? "Ma'lumotlar yangilandi" : isAdmin ? "Yangi o'quvchi qo'shildi" : "O'quvchi qo'shildi. Login va parolni administrator beradi");
+      if (saved.credentials) setCreds({ account: { ...saved, role: 'student' }, credentials: saved.credentials });
       onSaved?.(saved);
       onClose();
     } catch (err) { setError(err.message); }
@@ -127,7 +128,7 @@ export function StudentForm({ open, onClose, student, defaultGroupId, onSaved })
     <Modal
       open={open} onClose={onClose} wide
       title={student ? "O'quvchini tahrirlash" : "Yangi o'quvchi"}
-      subtitle={student ? student.name : "Saqlangach o'quvchi va ota-ona uchun login va parol avtomatik yaratiladi"}
+      subtitle={student ? student.name : isAdmin ? "Saqlangach login va parol tayyor chiqadi" : "Login va parolni keyin administrator beradi"}
       footer={<>
         <button className="btn btn-secondary" onClick={onClose}>Bekor qilish</button>
         <button className="btn btn-primary" form="student-form" disabled={saving}>{saving ? <span className="spinner" /> : 'Saqlash'}</button>

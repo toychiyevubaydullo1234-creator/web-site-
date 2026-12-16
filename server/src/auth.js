@@ -14,7 +14,7 @@ function secret() {
 }
 
 export function signToken(user) {
-  return jwt.sign({ id: user.id, role: user.role }, secret(), { expiresIn: '30d' });
+  return jwt.sign({ id: user.id, role: user.role, v: user.pwVersion || 0 }, secret(), { expiresIn: '30d' });
 }
 
 export function signStudentToken(st) {
@@ -47,7 +47,7 @@ export const clearFails = (key) => dropFail(key);
 
 export function publicUser(u) {
   if (!u) return null;
-  const { passwordHash, ...rest } = u;
+  const { passwordHash, pwVersion, ...rest } = u;
   return rest;
 }
 
@@ -67,6 +67,7 @@ export function requireAuth(req, res, next) {
     }
     const user = data.users.find((u) => u.id === payload.id);
     if (!user || user.active === false) return res.status(401).json({ error: 'Foydalanuvchi topilmadi' });
+    if ((user.pwVersion || 0) !== (payload.v || 0)) return res.status(401).json({ error: 'Sessiya muddati tugagan' });
     req.user = user;
     next();
   } catch {

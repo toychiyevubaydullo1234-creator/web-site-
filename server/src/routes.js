@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { data, save, uid, today, isoDaysAgo, makeStudentLogin, makePassword } from './db.js';
+import { data, save, uid, today, isoDaysAgo } from './db.js';
 import {
   signToken, signStudentToken, publicUser, requireAuth, requireAdmin, requireStaff,
   tooManyAttempts, registerFail, clearFails,
 } from './auth.js';
 import studentRoutes from './student-routes.js';
+import accountRoutes, { createStudent, studentsWithoutPassword } from './accounts.js';
 import {
   groupStudents, leaderboard, rankOf, attendanceStats, avgActivity,
   findAttendance, findActivity, coinsOnDate, canAccessGroup, visibleGroups,
@@ -57,17 +58,15 @@ r.use('/student', studentRoutes);
 // Quyidagi barcha marshrutlar faqat admin va o'qituvchilar uchun
 r.use(requireStaff);
 
-r.put('/auth/me', wrap(async (req, res) => {
-  const { name, currentPassword, newPassword } = req.body;
+r.use('/accounts', accountRoutes);
+
+r.put('/auth/me', (req, res) => {
+  const { name, newPassword } = req.body;
+  if (newPassword !== undefined) return bad(res, "Login va parolni administrator «Hisoblar» bo'limida almashtiradi", 403);
   if (name) req.user.name = clean(name);
-  if (newPassword) {
-    if (!(await bcrypt.compare(String(currentPassword || ''), req.user.passwordHash))) return bad(res, "Joriy parol noto'g'ri");
-    if (String(newPassword).length < 6) return bad(res, "Parol kamida 6 belgi bo'lishi kerak");
-    req.user.passwordHash = await bcrypt.hash(String(newPassword), 10);
-  }
   save();
   res.json({ user: publicUser(req.user) });
-}));
+});
 
 /* ───────────────────────── Dashboard ───────────────────────── */
 
@@ -122,70 +121,14 @@ r.get('/dashboard', (req, res) => {
     recentCoins,
     bot: tg.botStatus(),
     pendingRedemptions: req.user.role === 'admin' ? data.redemptions.filter((x) => x.status === 'pending').length : 0,
+    noPassword: req.user.role === 'admin' ? studentsWithoutPassword() : 0,
   });
 });
 
-/* ───────────────────────── O'qituvchilar (admin) ───────────────────────── */
-
-const teacherView = (u) => ({
-  ...publicUser(u),
-  groupCount: data.groups.filter((g) => g.teacherId === u.id && g.active !== false).length,
-  studentCount: data.students.filter((s) => s.active !== false && data.groups.some((g) => g.id === s.groupId && g.teacherId === u.id && g.active !== false)).length,
-});
-
+/* Guruhga o'qituvchi biriktirish ro'yxati. Qo'shish va tahrirlash — accounts.js da */
 r.get('/teachers', (req, res) => {
-  const list = data.users.filter((u) => u.role === 'teacher' && u.active !== false);
-  // O'qituvchilarga ham ro'yxat kerak bo'lishi mumkin (faqat ismlar)
-  res.json(req.user.role === 'admin' ? list.map(teacherView) : list.map((u) => ({ id: u.id, name: u.name })));
-});
-
-r.post('/teachers', requireAdmin, wrap(async (req, res) => {
-  const name = clean(req.body.name);
-  const username = clean(req.body.username, 40).toLowerCase();
-  const password = String(req.body.password || '');
-  if (!name || !username) return bad(res, 'Ism va login majburiy');
-  if (!/^[a-z0-9_.]{3,40}$/.test(username)) return bad(res, "Login faqat lotin harflari, raqam, _ va . dan iborat bo'lsin (kamida 3 ta)");
-  if (password.length < 6) return bad(res, "Parol kamida 6 belgi bo'lishi kerak");
-  if (data.users.some((u) => u.username === username && u.active !== false)) return bad(res, 'Bu login band');
-  const user = {
-    id: uid(), role: 'teacher', name, username,
-    phone: clean(req.body.phone, 30), subject: clean(req.body.subject, 60),
-    passwordHash: await bcrypt.hash(password, 10), createdAt: new Date().toISOString(),
-  };
-  data.users.push(user);
-  save();
-  res.status(201).json(teacherView(user));
-}));
-
-r.put('/teachers/:id', requireAdmin, wrap(async (req, res) => {
-  const u = data.users.find((x) => x.id === req.params.id && x.role === 'teacher');
-  if (!u) return bad(res, "O'qituvchi topilmadi", 404);
-  const { name, phone, subject, username, password } = req.body;
-  if (name !== undefined) u.name = clean(name) || u.name;
-  if (phone !== undefined) u.phone = clean(phone, 30);
-  if (subject !== undefined) u.subject = clean(subject, 60);
-  if (username !== undefined) {
-    const un = clean(username, 40).toLowerCase();
-    if (!/^[a-z0-9_.]{3,40}$/.test(un)) return bad(res, "Login noto'g'ri formatda");
-    if (data.users.some((x) => x.username === un && x.id !== u.id && x.active !== false)) return bad(res, 'Bu login band');
-    u.username = un;
-  }
-  if (password) {
-    if (String(password).length < 6) return bad(res, "Parol kamida 6 belgi bo'lishi kerak");
-    u.passwordHash = await bcrypt.hash(String(password), 10);
-  }
-  save();
-  res.json(teacherView(u));
-}));
-
-r.delete('/teachers/:id', requireAdmin, (req, res) => {
-  const u = data.users.find((x) => x.id === req.params.id && x.role === 'teacher');
-  if (!u) return bad(res, "O'qituvchi topilmadi", 404);
-  u.active = false;
-  u.username = `${u.username}#deleted-${Date.now()}`;
-  data.groups.forEach((g) => { if (g.teacherId === u.id) g.teacherId = null; });
-  save();
-  res.json({ ok: true });
+  res.json(data.users.filter((u) => u.role === 'teacher' && u.active !== false)
+    .map((u) => ({ id: u.id, name: u.name, ...(req.user.role === 'admin' && { subject: u.subject || '' }) })));
 });
 
 /* ───────────────────────── Guruhlar ───────────────────────── */
@@ -350,7 +293,7 @@ r.post('/groups/:id/report', (req, res) => {
 
 const studentView = (s) => {
   const g = data.groups.find((x) => x.id === s.groupId);
-  const { passwordHash, linkCode, ...rest } = s;
+  const { passwordHash, pwVersion, linkCode, ...rest } = s;
   return {
     ...rest,
     hasPassword: !!passwordHash,
@@ -389,27 +332,11 @@ r.get('/students/:id', (req, res) => {
 });
 
 r.post('/students', wrap(async (req, res) => {
-  const name = clean(req.body.name);
-  const groupId = req.body.groupId;
-  if (!name) return bad(res, "O'quvchi ismi majburiy");
-  if (!groupId || !data.groups.some((g) => g.id === groupId && g.active !== false)) return bad(res, 'Guruhni tanlang');
-  if (!canAccessGroup(req.user, groupId)) return bad(res, "Bu guruhga ruxsatingiz yo'q", 403);
-  const s = {
-    id: uid(), name, groupId,
-    phone: clean(req.body.phone, 30),
-    parentName: clean(req.body.parentName),
-    parentPhone: clean(req.body.parentPhone, 30),
-    birthDate: isDate(req.body.birthDate) ? req.body.birthDate : '',
-    note: clean(req.body.note, 500),
-    coins: 0, parents: [], createdAt: new Date().toISOString(),
-  };
-  s.login = makeStudentLogin(name);
-  const password = makePassword();
-  s.passwordHash = await bcrypt.hash(password, 10);
-  data.students.push(s);
+  if (req.body.groupId && !canAccessGroup(req.user, req.body.groupId)) return bad(res, "Bu guruhga ruxsatingiz yo'q", 403);
+  const { record, password } = await createStudent(req.body, { credentials: req.user.role === 'admin' });
   save();
-  // Parol faqat bir marta ko'rsatiladi
-  res.status(201).json({ ...studentView(s), credentials: { login: s.login, password } });
+  // Parol faqat bir marta va faqat adminga ko'rsatiladi
+  res.status(201).json({ ...studentView(record), ...(password && { credentials: { login: record.login, password } }) });
 }));
 
 r.put('/students/:id', (req, res) => {
@@ -437,29 +364,6 @@ r.delete('/students/:id', (req, res) => {
   save();
   res.json({ ok: true });
 });
-
-/* Login/parolni yangilash (parol bazada faqat xesh ko'rinishida saqlanadi) */
-r.post('/students/:id/credentials', wrap(async (req, res) => {
-  const s = findStudent(req, res);
-  if (!s) return;
-  if (req.body.login !== undefined) {
-    const login = clean(req.body.login, 40).toLowerCase();
-    if (!/^[a-z0-9_.]{3,40}$/.test(login)) return bad(res, "Login faqat lotin harflari, raqam, _ va . dan iborat bo'lsin (kamida 3 ta)");
-    if (data.students.some((x) => x.login === login && x.id !== s.id && x.active !== false) || data.users.some((u) => u.username === login)) {
-      return bad(res, 'Bu login band');
-    }
-    s.login = login;
-  }
-  let password = null;
-  if (req.body.resetPassword !== false) {
-    password = req.body.password ? String(req.body.password) : makePassword();
-    if (password.length < 4) return bad(res, "Parol kamida 4 belgi bo'lsin");
-    s.passwordHash = await bcrypt.hash(password, 10);
-    s.pwVersion = (s.pwVersion || 0) + 1;
-  }
-  save();
-  res.json({ ...studentView(s), credentials: { login: s.login, password } });
-}));
 
 r.delete('/students/:id/parents/:chatId', (req, res) => {
   const s = findStudent(req, res);

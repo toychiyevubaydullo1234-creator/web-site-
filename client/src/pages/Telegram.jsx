@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Send, Bot, CheckCircle2, XCircle, RefreshCw, KeyRound, Bell, Users, MessageSquare, ExternalLink } from 'lucide-react';
 import { api } from '../api';
 import { useAuth, useToast } from '../context';
@@ -100,7 +101,7 @@ export default function Telegram() {
               {[
                 ['Bot yarating', <>Telegramda <a className="link" href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a> ga <code>/newbot</code> yuboring va bot nomini kiriting.</>],
                 ['Tokenni kiriting', "BotFather bergan tokenni chap tomondagi maydonga qo'yib, \"Saqlash va ulash\" ni bosing."],
-                ['Login va parolni bering', "Har bir o'quvchi qo'shilganda login va parol yaratiladi. Ularni ota-onaga yuboring."],
+                ['Login va parolni bering', <><Link className="link" to="/accounts">Hisoblar</Link> bo'limida o'quvchiga login va parol bering va ota-onasiga yuboring.</>],
                 ["Ota-ona botga kiradi", "Ota-ona botda /start bosib, farzandining login va parolini yozadi — shundan so'ng barcha xabarlar real vaqtda boradi."],
               ].map(([t, d], i) => (
                 <li key={i} className="row" style={{ alignItems: 'flex-start', gap: 14 }}>

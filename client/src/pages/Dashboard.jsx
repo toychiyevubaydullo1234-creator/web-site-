@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BookOpen, GraduationCap, UserSquare2, Send, Coins, Trophy, ArrowRight, CalendarCheck, AlertCircle, Gift } from 'lucide-react';
+import { BookOpen, GraduationCap, UserSquare2, Send, Coins, Trophy, ArrowRight, CalendarCheck, AlertCircle, Gift, KeyRound, UserPlus } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context';
 import { Avatar, Coin, Empty, Skeleton, Stat, fmtDateLong, fmtTime, useFetch, weekdayShort } from '../components/ui';
@@ -10,11 +10,11 @@ function WeekChart({ week }) {
       <div className="bars-grid">
         <div><span>100%</span></div><div><span>50%</span></div><div><span>0%</span></div>
       </div>
-      {week.map((d) => (
+      {week.map((d, i) => (
         <div className="bar-col" key={d.date}>
           <div className="bar-hit">
             <div className={`bar ${d.rate == null ? 'bar-none' : ''}`} style={{ height: d.rate == null ? 3 : `${Math.max(d.rate, 2)}%` }} />
-            <div className="tip">
+            <div className={`tip ${i === 0 ? 'start' : i > 3 ? 'end' : ''}`}>
               {d.rate == null ? `${fmtDateLong(d.date)} · dars yo'q` : `${fmtDateLong(d.date)} · ${d.rate}% (${d.present}/${d.total})`}
             </div>
           </div>
@@ -66,6 +66,7 @@ export default function Dashboard() {
           <p>{fmtDateLong(new Date().toISOString().slice(0, 10))} · Bugungi umumiy holat</p>
         </div>
         <div className="page-actions">
+          {isAdmin && <Link to="/accounts?new=student" state={{ sheet: 1 }} className="btn btn-secondary"><UserPlus size={17} />Hisob qo'shish</Link>}
           <Link to="/groups" className="btn btn-primary"><CalendarCheck size={17} />Davomat qilish</Link>
         </div>
       </div>
@@ -85,6 +86,14 @@ export default function Dashboard() {
         <Link to="/rewards" className="card row" style={{ marginBottom: 18, padding: 16, gap: 12, borderColor: 'color-mix(in srgb, var(--excused) 40%, transparent)', background: 'var(--excused-bg)' }}>
           <span className="stat-icon tone-excused"><Gift size={20} /></span>
           <div style={{ flex: 1 }}><b>{data.pendingRedemptions} ta sovg'a so'rovi kutmoqda</b><p className="muted" style={{ fontSize: 13 }}>O'quvchilar coin evaziga sovg'a so'radi — ko'rib chiqing</p></div>
+          <ArrowRight size={18} />
+        </Link>
+      )}
+
+      {data?.noPassword > 0 && (
+        <Link to="/accounts?f=nopass" className="card row" style={{ marginBottom: 18, padding: 16, gap: 12 }}>
+          <span className="stat-icon tone-primary"><KeyRound size={20} /></span>
+          <div style={{ flex: 1 }}><b>{data.noPassword} ta o'quvchiga parol berilmagan</b><p className="muted" style={{ fontSize: 13 }}>Ular kabinetga, ota-onasi esa botga kira olmaydi</p></div>
           <ArrowRight size={18} />
         </Link>
       )}

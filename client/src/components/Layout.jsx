@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, GraduationCap, UserSquare2, Send, Sun, Moon, Menu, LogOut, Settings, BookOpen,
-  Gift, Trophy, Home, ClipboardCheck,
+  Gift, Trophy, Home, ClipboardCheck, KeyRound,
 } from 'lucide-react';
 import { useAuth, useTheme } from '../context';
 import { Avatar } from './ui';
@@ -21,6 +21,7 @@ const TITLES = {
   '/groups': 'Guruhlar',
   '/students': "O'quvchilar",
   '/teachers': "O'qituvchilar",
+  '/accounts': 'Hisoblar',
   '/rewards': "Sovg'alar",
   '/telegram': 'Telegram bot',
   '/profile': 'Sozlamalar',
@@ -49,6 +50,7 @@ function navFor(role) {
       { to: '/students', icon: GraduationCap, label: "O'quvchilar", short: "O'quvchilar" },
     ],
     admin: isAdmin ? [
+      { to: '/accounts', icon: KeyRound, label: 'Hisoblar', short: 'Hisoblar' },
       { to: '/rewards', icon: Gift, label: "Sovg'alar", short: "Sovg'alar" },
       { to: '/teachers', icon: UserSquare2, label: "O'qituvchilar", short: 'Ustozlar' },
       { to: '/telegram', icon: Send, label: 'Telegram bot', short: 'Bot' },
@@ -81,7 +83,7 @@ export default function Layout() {
   // Mobil pastki menyu: eng ko'p ishlatiladigan 4–5 ta bo'lim
   const bottom = role === 'student'
     ? links.main
-    : [...links.main, ...(role === 'admin' ? [links.admin[0]] : links.account)];
+    : [...links.main, ...(role === 'admin' ? links.admin.slice(0, 2) : links.account)];
 
   const doLogout = () => { logout(); nav('/login'); };
 

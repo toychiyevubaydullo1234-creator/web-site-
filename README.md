@@ -6,7 +6,8 @@ React + Node.js asosidagi o'quv markaz boshqaruv tizimi: admin paneli, o'qituvch
 
 **Admin paneli**
 - Bosh sahifa: statistika, haftalik davomat grafigi, top o'quvchilar
-- O'qituvchilar: qo'shish, tahrirlash, login/parol berish
+- **Hisoblar**: o'quvchi, o'qituvchi va admin hisobini qo'shish, login va parolni almashtirish, o'chirish; qidiruv va filtrlar
+- O'qituvchilar: guruhlari va o'quvchilari soni bilan ro'yxat
 - Guruhlar: yaratish, o'qituvchi biriktirish, rang, jadval, xona
 - O'quvchilar: qidiruv, filtr, saralash
 - Telegram bot: tokenni kiritish, real vaqt xabarlarini yoqish/o'chirish, xabarlar jurnali
@@ -21,9 +22,12 @@ React + Node.js asosidagi o'quv markaz boshqaruv tizimi: admin paneli, o'qituvch
 - Davomat tarixi: oylik rangli jadval
 - Yangi guruh va o'quvchi qo'shish
 
-**Login va parol**
-- Har bir o'quvchi qo'shilganda login (masalan `aziza.t`) va 6 xonali parol avtomatik yaratiladi
-- Parol bazada faqat xesh ko'rinishida saqlanadi va faqat yaratilganda ko'rsatiladi; unutilsa o'quvchi kartasidan "Yangi parol" bosiladi
+**Login va parol** (faqat administrator beradi va almashtiradi)
+- Admin panel → **Hisoblar** → "Hisob qo'shish": ism yozilganda login (masalan `aziza.t`) va parol tayyor chiqadi, o'zgartirsa ham bo'ladi
+- Tayyor login va parolni "Ulashish" yoki "Nusxalash" orqali egasiga yuborish mumkin
+- Parol bazada faqat xesh ko'rinishida saqlanadi va faqat berilgan paytda ko'rsatiladi; unutilsa "Yangi parol berish" bosiladi
+- Parol almashganda hisob ochiq turgan qurilmalardan chiqib ketadi. Admin o'z login yoki parolini almashtirsa, hozirgi paroli so'raladi
+- O'qituvchi o'quvchi qo'sha oladi, lekin parol bera olmaydi: bunday o'quvchilar admin bosh sahifasida va "Parolsiz" filtrida ko'rinadi
 - Shu login/parol bilan o'quvchi **saytga** (o'quvchi kabineti), ota-ona esa **Telegram botga** kiradi
 
 **O'quvchi kabineti** (mobilga moslashgan)
@@ -72,7 +76,7 @@ Birinchi ishga tushishda namunaviy guruhlar va o'quvchilar yaratiladi (`SEED_DEM
 
 1. Telegramda [@BotFather](https://t.me/BotFather) ga `/newbot` yuboring va bot yarating
 2. Admin panel → **Telegram bot** → tokenni kiriting → "Saqlash va ulash"
-3. O'quvchining login va parolini ota-onaga yuboring — ota-ona botda /start bosib kiradi
+3. **Hisoblar** bo'limidan o'quvchining login va parolini ota-onaga yuboring — ota-ona botda /start bosib kiradi
 
 Tokenni `server/.env` dagi `TELEGRAM_BOT_TOKEN` ga ham yozishingiz mumkin.
 
@@ -139,6 +143,7 @@ server/src/
   app.js             Express ilova (umumiy)
   index.js           Oddiy server (kompyuter, VPS)
   routes.js          REST API (admin va o'qituvchi)
+  accounts.js        Hisoblar: login va parolni o'zgartiradigan yagona joy (faqat admin)
   student-routes.js  O'quvchi kabineti API
   telegram.js        Bot: long polling, login/parol, menyu, xabar navbati
   services.js        Reyting, statistika, imtihonlar, coin balansi
@@ -147,9 +152,10 @@ server/src/
   runtime.js         Vercel yordamchilari
   seed.js            Boshlang'ich ma'lumotlar
 client/src/
-  pages/        Dashboard, Groups, GroupDetail (jurnal), Students, Teachers,
+  pages/        Dashboard, Groups, GroupDetail (jurnal), Students, Accounts (hisoblar), Teachers,
                 Rewards, Telegram, Profile, StudentPages (o'quvchi kabineti)
-  components/   Layout, UI kit, formalar, o'quvchi kartasi, imtihonlar, login/parol
+  components/   Layout, UI kit, formalar, o'quvchi kartasi, imtihonlar, hisob oynasi, kirish kartasi
+  accounts.js   Login/parol yasash, nusxalash, hisob oynasining manzildagi holati
   styles.css    Dizayn tizimi (yorug'/qorong'i tokenlar, mobil)
 ```
 

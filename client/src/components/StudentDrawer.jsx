@@ -79,7 +79,7 @@ export default function StudentDrawer({ studentId, onClose, onChanged }) {
               <span className="badge absent"><span className="dot" />Sababsiz: {s.attendance.absent}</span>
             </div>
 
-            <CredentialsCard student={s} onUpdated={(res) => setS((x) => ({ ...x, login: res.login, hasPassword: res.hasPassword }))} />
+            <CredentialsCard student={s} onUpdated={(a) => { setS((x) => ({ ...x, login: a.login, hasPassword: a.hasPassword })); onChanged?.(); }} />
 
             {s.parents.length > 0 && (
               <div>

@@ -65,7 +65,7 @@ app.post('/api/telegram/webhook', tg.handleWebhook);
 app.use('/api', routes);
 
 app.use((err, req, res, next) => {
-  if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: "So'rov noto'g'ri" });
+  if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: err.userMessage || "So'rov noto'g'ri" });
   console.error(err);
   res.status(500).json({ error: 'Serverda xatolik yuz berdi' });
 });

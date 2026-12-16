@@ -55,7 +55,7 @@ function assignInPlace(target, source) {
 function migrate() {
   let changed = false;
   for (const st of data.students) {
-    if (st.active !== false && !st.login) { st.login = makeStudentLogin(st.name, st.id); changed = true; }
+    if (st.active !== false && !st.login) { st.login = makeLogin(st.name, st.id); changed = true; }
   }
   if (changed) save();
 }
@@ -314,21 +314,37 @@ export function makeLinkCode() {
   return code;
 }
 
-/** O'quvchi logini: ism + familiya bosh harfi, masalan "aziza.t" */
-export function makeStudentLogin(name, exceptId = null) {
-  const norm = (w = '') => w.toLowerCase().replace(/[ʻʼ'`‘’]/g, '').replace(/[^a-z0-9]/g, '');
+// Kirill yozuvidagi ismlar uchun (login faqat lotin harflaridan iborat)
+const CYRILLIC = {
+  а: 'a', б: 'b', в: 'v', г: 'g', ғ: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', қ: 'q',
+  л: 'l', м: 'm', н: 'n', о: 'o', ў: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'x', ҳ: 'h', ц: 'ts',
+  ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya',
+};
+
+/** Login: ism + familiya bosh harfi, masalan "aziza.t". Band bo'lsa raqam qo'shiladi */
+export function makeLogin(name, exceptId = null) {
+  const norm = (w = '') => [...w.toLowerCase()].map((c) => CYRILLIC[c] ?? c).join('').replace(/[^a-z0-9]/g, '');
   const parts = String(name).trim().split(/\s+/);
   const initial = norm(parts[1])[0];
-  const base = (norm(parts[0]) || 'student') + (initial ? '.' + initial : '');
+  let base = (norm(parts[0]) || 'user') + (initial ? '.' + initial : '');
+  base = base.slice(0, 30).padEnd(3, '1');
   const taken = (l) => data.students.some((s) => s.login === l && s.id !== exceptId && s.active !== false)
-    || data.users.some((u) => u.username === l);
+    || data.users.some((u) => u.username === l && u.id !== exceptId);
   let login = base, n = 2;
   while (taken(login)) login = base + n++;
   return login;
 }
 
-/** 6 xonali oson parol (ota-onalar telefondan oson kiritishi uchun) */
-export const makePassword = () => String(crypto.randomInt(100000, 1000000));
+/**
+ * Tayyor parol. O'quvchiniki 6 xonali raqam: ota-ona uni Telegram botga telefondan oson kiritadi.
+ * Xodimniki uzunroq: k7mq-4xwp (chalkashadigan 0/o, 1/l/i belgilarisiz).
+ */
+export function makePassword(role = 'student') {
+  if (role === 'student') return String(crypto.randomInt(100000, 1000000));
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const part = () => Array.from({ length: 4 }, () => abc[crypto.randomInt(abc.length)]).join('');
+  return `${part()}-${part()}`;
+}
 
 /* ───────────── Sanalar: server qayerda bo'lmasin, o'quv markaz vaqti bilan ───────────── */
 
