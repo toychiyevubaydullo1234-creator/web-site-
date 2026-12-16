@@ -24,6 +24,9 @@ function Protected({ children, admin }) {
 export default function App() {
   const { user, ready } = useAuth();
   const isStudent = user?.role === 'student';
+  // Foydalanuvchi aniqlanmaguncha marshrutlarni chizmaymiz: aks holda o'quvchi /rating sahifasini
+  // yangilaganda o'quvchi marshrutlari hali yo'q bo'lib, "*" uni bosh sahifaga otib yuboradi.
+  if (!ready) return <Loader />;
   return (
     <Routes>
       <Route path="/login" element={ready && user ? <Navigate to="/" replace /> : <Login />} />

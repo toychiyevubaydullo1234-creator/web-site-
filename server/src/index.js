@@ -18,6 +18,8 @@ const PORT = Number(process.env.PORT) || 4500;
 // Production: React build fayllarini shu serverdan berish
 const dist = path.join(__dirname, '..', '..', 'client', 'dist');
 if (fs.existsSync(dist)) {
+  // Android ilova (TWA) domenni shu fayl orqali tasdiqlaydi; express.static nuqtali papkalarni o'zi bermaydi
+  app.use('/.well-known', express.static(path.join(dist, '.well-known')));
   app.use(express.static(dist));
   app.get(/^(?!\/api).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
 }

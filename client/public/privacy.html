@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maxfiylik siyosati — EduPanel</title>
+  <meta name="description" content="EduPanel ilovasi va veb-saytining maxfiylik siyosati: qanday ma'lumotlar yig'iladi, nima uchun ishlatiladi va qanday himoyalanadi." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('theme'); } catch (e) {}
+      if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <style>
+    :root { --bg: #f5f6fa; --surface: #fff; --text: #0f172a; --text-2: #475569; --text-3: #64748b; --border: #e6e8f0; --primary: #4f46e5; --soft: #eef0ff; }
+    [data-theme='dark'] { --bg: #0b0d15; --surface: #12151f; --text: #e8eaf2; --text-2: #aab2c5; --text-3: #8790a6; --border: #232838; --primary: #a5aaff; --soft: rgba(124, 131, 255, .14); }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.7 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
+    header svg { width: 40px; height: 40px; flex-shrink: 0; }
+    header b { font-size: 18px; letter-spacing: -.02em; }
+    header span { display: block; font-size: 13px; color: var(--text-3); line-height: 1.3; }
+    nav.lang { margin-left: auto; font-size: 14px; }
+    article { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 28px clamp(20px, 5vw, 40px); }
+    h1 { font-size: clamp(26px, 5vw, 32px); line-height: 1.2; letter-spacing: -.03em; margin: 0 0 6px; }
+    .updated { color: var(--text-3); font-size: 14px; margin: 0 0 24px; }
+    h2 { font-size: 19px; letter-spacing: -.01em; margin: 32px 0 8px; }
+    h3 { font-size: 16px; margin: 18px 0 4px; }
+    p, li { color: var(--text-2); }
+    ul { padding-left: 22px; margin: 8px 0; }
+    li { margin: 4px 0; }
+    strong { color: var(--text); }
+    a { color: var(--primary); font-weight: 600; }
+    .note { background: var(--soft); border-radius: 14px; padding: 14px 18px; margin: 18px 0; }
+    .note p { margin: 0; color: var(--text); }
+    hr { border: 0; border-top: 1px solid var(--border); margin: 48px 0 8px; }
+    footer { text-align: center; color: var(--text-3); font-size: 13px; margin-top: 28px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset=".6" stop-color="#8b5cf6"/><stop offset="1" stop-color="#d946ef"/></linearGradient></defs>
+        <rect width="40" height="40" rx="11" fill="url(#g)"/>
+        <g transform="translate(7.6 7.6) scale(1)" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none">
+          <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" fill="#fff"/>
+          <path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>
+        </g>
+      </svg>
+      <div><b>EduPanel</b><span>O'quv markaz platformasi</span></div>
+      <nav class="lang"><a href="#en">English</a></nav>
+    </header>
+
+    <article>
+      <h1>Maxfiylik siyosati</h1>
+      <p class="updated">Oxirgi yangilanish: 2026-yil 14-dekabr</p>
+
+      <p><strong>EduPanel</strong> — o'quv markazlari uchun platforma: davomat, coinlar (rag'bat ballari), imtihon natijalari, mukofotlar va ota-onalarga Telegram orqali xabarnomalar. Platforma veb-sayt va Android ilova (Google Play) ko'rinishida ishlaydi; ikkalasi ham bir xil server va bir xil ma'lumotlardan foydalanadi. Ushbu siyosat qanday ma'lumotlar yig'ilishi, nima uchun ishlatilishi va qanday himoyalanishini tushuntiradi.</p>
+
+      <div class="note"><p>Biz reklama ko'rsatmaymiz, ma'lumotlarni sotmaymiz va kuzatuv (analitika) vositalaridan foydalanmaymiz.</p></div>
+
+      <h2>1. Kim foydalanadi</h2>
+      <p>Hisoblarni o'quv markaz ma'muriyati yaratadi: o'quv markaz <strong>administratori</strong>, <strong>o'qituvchilar</strong> va <strong>o'quvchilar</strong>. O'quvchilarning <strong>ota-onalari</strong> Telegram bot orqali farzandining login va paroli bilan ulanadi. Ilovada o'z-o'zidan ro'yxatdan o'tish yo'q.</p>
+
+      <h2>2. Qanday ma'lumotlar yig'iladi</h2>
+      <h3>Xodimlar (administrator, o'qituvchilar)</h3>
+      <ul>
+        <li>Ism-familiya, login, parol (faqat shifrlangan ko'rinishda — bcrypt), telefon raqami va dars beradigan fani (ixtiyoriy).</li>
+      </ul>
+      <h3>O'quvchilar</h3>
+      <ul>
+        <li>Ism-familiya, telefon raqami, tug'ilgan sanasi (ixtiyoriy), guruhi, o'qituvchi izohlari.</li>
+        <li>Ota-ona ismi va telefon raqami.</li>
+        <li>O'quv ma'lumotlari: davomat (keldi / sababli / sababsiz), dars faolligi, coinlar va ularning sababi, imtihon natijalari, mukofot so'rovlari.</li>
+        <li>O'quvchi uchun login va parol (parol shifrlangan holda saqlanadi).</li>
+      </ul>
+      <h3>Ota-onalar (Telegram bot)</h3>
+      <ul>
+        <li>Telegram chat ID, Telegram'dagi ism va foydalanuvchi nomi (username), botga ulangan vaqt.</li>
+        <li>Bot suhbatining vaqtinchalik holati (masalan, login kiritish bosqichi) — 30 kungacha saqlanadi.</li>
+      </ul>
+      <h3>Texnik ma'lumotlar</h3>
+      <ul>
+        <li>Xavfsizlik uchun noto'g'ri kirish urinishlari soni IP manzil bilan birga <strong>15 daqiqagacha</strong> saqlanadi (parolni taxmin qilishdan himoya).</li>
+        <li>Qurilmangizda (brauzer yoki ilova xotirasida) kirish tokeni va tanlangan mavzu (yorug' / qorong'i) saqlanadi. Kuzatuv cookie-fayllari ishlatilmaydi.</li>
+      </ul>
+
+      <h2>3. Ma'lumotlar nima uchun ishlatiladi</h2>
+      <ul>
+        <li>Davomat, o'zlashtirish va imtihon natijalarini yuritish.</li>
+        <li>Ota-onalarga farzandi haqida Telegram orqali xabar yuborish (davomat, coinlar, imtihonlar, haftalik/oylik hisobotlar).</li>
+        <li>Coinlar, reyting va mukofotlar tizimini ishlatish.</li>
+        <li>Hisoblarni himoya qilish va tizim xavfsizligini ta'minlash.</li>
+      </ul>
+      <p>Ma'lumotlar reklama, profillash yoki uchinchi shaxslarga sotish uchun ishlatilmaydi.</p>
+
+      <h2>4. Kim nimani ko'radi</h2>
+      <ul>
+        <li><strong>Administrator</strong> — o'quv markazidagi barcha ma'lumotlarni.</li>
+        <li><strong>O'qituvchi</strong> — o'z guruhlari va o'quvchilarini.</li>
+        <li><strong>O'quvchi</strong> — o'z davomati, coinlari, natijalari va mukofotlarini. Guruh reytingida guruhdoshlarining ism-familiyasi, coinlari va davomat foizi ko'rinadi.</li>
+        <li><strong>Ota-ona</strong> — faqat ulangan farzandi haqidagi ma'lumotlarni (Telegram bot orqali).</li>
+      </ul>
+
+      <h2>5. Ma'lumotlarni qayta ishlovchi xizmatlar</h2>
+      <p>Platforma ishlashi uchun quyidagi xizmatlardan foydalaniladi. Ular ma'lumotlarni faqat xizmat ko'rsatish uchun qayta ishlaydi:</p>
+      <ul>
+        <li><strong>Vercel</strong> — server va veb-sayt joylashuvi (hosting).</li>
+        <li><strong>Neon</strong> — ma'lumotlar bazasi (PostgreSQL). Serverlar Yevropa Ittifoqida (Frankfurt).</li>
+        <li><strong>Telegram</strong> — ota-onalarga xabar yetkazish. Telegram'dan foydalanish Telegram'ning o'z maxfiylik siyosati bilan tartibga solinadi.</li>
+        <li><strong>Google Chrome</strong> — Android ilova sahifalarni Chrome (Trusted Web Activity) orqali ochadi.</li>
+        <li><strong>Google Fonts</strong> — sahifa shriftini yuklash uchun (bunda brauzeringiz IP manzili Google'ga yuboriladi).</li>
+      </ul>
+
+      <h2>6. Xavfsizlik</h2>
+      <ul>
+        <li>Barcha aloqa HTTPS orqali shifrlangan.</li>
+        <li>Parollar faqat bcrypt xeshi ko'rinishida saqlanadi — hech kim, hatto administrator ham parolni o'qiy olmaydi.</li>
+        <li>Kirish tokeni 30 kun amal qiladi. Ko'p marta noto'g'ri parol kiritilsa, kirish vaqtincha bloklanadi.</li>
+        <li>Telegram bot ulanishi maxfiy kalit bilan tekshiriladi.</li>
+      </ul>
+
+      <h2>7. Saqlash muddati</h2>
+      <p>Ma'lumotlar o'quv markaz platformadan foydalanayotgan vaqt davomida saqlanadi. Xodim yoki o'quvchi o'chirilganda uning hisobi darhol bloklanadi va ro'yxatlardan olib tashlanadi; ma'lumotlarni butunlay o'chirish so'rov asosida amalga oshiriladi (8-bo'limga qarang). Telegram bot holati 30 kundan, kirish urinishlari hisoblagichi 15 daqiqadan keyin o'chiriladi.</p>
+
+      <h2 id="delete">8. Hisobni va ma'lumotlarni o'chirish</h2>
+      <ul>
+        <li><strong>Ota-ona</strong> istalgan vaqtda Telegram botda «Chiqish» tugmasini yoki <code>/stop</code> buyrug'ini bosib, xabarnomalarni to'xtatishi va farzandidan uzilishi mumkin.</li>
+        <li><strong>O'quvchi yoki xodim</strong> hisobini o'chirish, ma'lumotni ko'rish yoki tuzatish uchun o'z o'quv markazi ma'muriyatiga murojaat qiladi — administrator buni ilova ichida darhol bajaradi.</li>
+        <li>Ma'lumotlarni <strong>butunlay o'chirish</strong> so'rovini quyidagi manzilga yuborish mumkin. So'rov 30 kun ichida bajariladi.</li>
+      </ul>
+
+      <h2>9. Bolalar</h2>
+      <p>O'quvchilar orasida voyaga yetmaganlar bo'lishi mumkin. Ularning ma'lumotlarini o'quv markaz ota-ona (vasiy) roziligi asosida kiritadi. Ilovada reklama, xaridlar, begonalar bilan chat yoki joylashuvni kuzatish yo'q. O'quvchi faqat o'ziga va o'z guruhiga tegishli ma'lumotlarni ko'radi.</p>
+
+      <h2>10. O'zgarishlar</h2>
+      <p>Siyosat o'zgarsa, ushbu sahifa yangilanadi va yuqoridagi sana o'zgaradi.</p>
+
+      <h2>11. Aloqa</h2>
+      <p>Savollar va so'rovlar uchun: <a id="contact-email" href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a></p>
+
+      <hr />
+
+      <h1 id="en" lang="en">Privacy Policy (English)</h1>
+      <div lang="en">
+        <p class="updated">Last updated: December 14, 2026</p>
+        <p><strong>EduPanel</strong> is a platform for learning centers: attendance, coins (reward points), exam results, rewards and Telegram notifications for parents. It is available as a website and as an Android app on Google Play; both use the same server and data.</p>
+        <div class="note"><p>We show no ads, sell no data and use no analytics or tracking tools.</p></div>
+
+        <h2>Who uses it</h2>
+        <p>Accounts are created by the learning center: administrators, teachers and students. Parents connect through the Telegram bot using their child's login and password. There is no self sign-up.</p>
+
+        <h2>Data we collect</h2>
+        <ul>
+          <li><strong>Staff:</strong> name, login, password (stored only as a bcrypt hash), optional phone number and subject.</li>
+          <li><strong>Students:</strong> name, phone number, optional date of birth, group, teacher notes, parent name and phone number; attendance, class activity, coins, exam results, reward requests; a login and a hashed password.</li>
+          <li><strong>Parents (Telegram):</strong> Telegram chat ID, Telegram name and username, link time; temporary bot conversation state (kept up to 30 days).</li>
+          <li><strong>Technical:</strong> failed sign-in counters together with the IP address, kept for up to 15 minutes to prevent password guessing; a sign-in token and theme preference stored on your device. No tracking cookies.</li>
+        </ul>
+
+        <h2>How we use it</h2>
+        <p>To run attendance, progress and exam records; to send parents Telegram updates about their child; to run coins, rankings and rewards; and to keep accounts secure. Data is never used for advertising or profiling and is never sold.</p>
+
+        <h2>Who can see what</h2>
+        <p>Administrators see all data of their center; teachers see their own groups; students see their own records and, in the group ranking, their classmates' names, coins and attendance rate; parents see only their linked child, via Telegram.</p>
+
+        <h2>Service providers</h2>
+        <p>Vercel (hosting), Neon (PostgreSQL database, servers in Frankfurt, EU), Telegram (message delivery), Google Chrome (the Android app opens the site through a Trusted Web Activity) and Google Fonts (font loading; your IP address is sent to Google). They process data only to provide their service.</p>
+
+        <h2>Security and retention</h2>
+        <p>All traffic uses HTTPS; passwords are stored only as bcrypt hashes; sign-in tokens expire after 30 days; repeated failed sign-ins are temporarily blocked. Data is kept while the learning center uses the platform. When a user is removed, the account is blocked immediately and hidden from all lists; permanent erasure is done on request.</p>
+
+        <h2 id="delete-en">Account and data deletion</h2>
+        <p>Parents can disconnect at any time with the «Chiqish» button or the <code>/stop</code> command in the Telegram bot. Students and staff can ask their learning center's administrator to delete or correct their account, which the administrator can do in the app right away. Requests for permanent erasure can be sent to the contact below and are completed within 30 days.</p>
+
+        <h2>Children</h2>
+        <p>Students may be minors. Their data is entered by the learning center with the consent of a parent or guardian. The app has no ads, no purchases, no chat with strangers and no location tracking.</p>
+
+        <h2>Contact</h2>
+        <p><a href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a></p>
+      </div>
+    </article>
+    <footer>© 2026 EduPanel</footer>
+  </div>
+  <script>
+    // Aloqa email'i hali kiritilmagan bo'lsa, vaqtinchalik matn ko'rsatiladi
+    document.querySelectorAll('a[href="mailto:CONTACT_EMAIL"]').forEach(function (a) {
+      var s = document.createElement('span');
+      s.textContent = a.closest('[lang="en"]') ? 'via your learning center administration' : "o'quv markazingiz ma'muriyati orqali";
+      a.replaceWith(s);
+    });
+  </script>
+</body>
+</html>

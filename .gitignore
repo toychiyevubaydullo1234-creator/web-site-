@@ -20,3 +20,7 @@ Thumbs.db
 
 # Vercel CLI sozlamalari
 .vercel
+
+# Android imzo kalitlari (hech qachon commit qilinmasin)
+*.keystore
+*.jks

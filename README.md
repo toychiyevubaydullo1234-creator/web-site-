@@ -113,6 +113,24 @@ npm start                              # sayt + API bitta portda (4500)
 
 Railway'da: Root Directory `server`, volume `/data` va `DATA_DIR=/data`. `DATABASE_URL` berilsa, istalgan joyda Postgres ishlatiladi.
 
+## Android ilova (Google Play)
+
+Sayt PWA sifatida ham ishlaydi. Undan Bubblewrap yordamida **Trusted Web Activity** ilova yig'iladi:
+Chrome dvigateli, manzil satrisiz. Saytdagi o'zgarishlar ilovaga avtomatik tushadi.
+
+| Fayl | Vazifasi |
+|---|---|
+| `client/public/manifest.webmanifest` | Ilova nomi, ranglar, ikonkalar |
+| `client/public/icons/` | 192/512 ikonkalar (oddiy, maskable, monochrome) |
+| `client/public/sw.js` | Internet yo'q paytda `offline.html` ni ko'rsatadi; API keshlanmaydi |
+| `client/public/.well-known/assetlinks.json` | Domen tasdig'i: paket `uz.edupanel.oquvmarkaz` va imzo kalitlarining SHA-256 izlari |
+| `client/public/privacy.html` | Maxfiylik siyosati (Play talabi) |
+
+Play Console'ga AAB yuklangandan keyin **App integrity → App signing** dagi SHA-256
+barmoq izini `assetlinks.json` ga qo'shing. Aks holda Play'dan o'rnatilgan ilovada manzil satri chiqadi.
+
+Imzo kaliti (`*.keystore`) hech qachon repo'ga qo'shilmaydi.
+
 ## Tuzilma
 
 ```

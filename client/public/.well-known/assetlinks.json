@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "uz.edupanel.oquvmarkaz",
+      "sha256_cert_fingerprints": [
+        "93:E7:9A:3B:1F:65:A0:5C:26:61:BC:61:F5:67:85:0D:5B:46:A8:E1:C7:F7:36:35:6D:75:56:BF:28:4A:04:56"
+      ]
+    }
+  }
+]
