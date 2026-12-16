@@ -148,12 +148,15 @@ input, select, textarea { font: inherit; color: inherit; }
 }
 .nav-link .badge { margin-left: auto; }
 
-.sidebar-foot { padding: 14px; border-top: 1px solid var(--border); }
-.user-card { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; }
-.user-card:hover { background: var(--surface-2); }
+.sidebar-foot { padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
+.user-card { display: flex; align-items: center; gap: 10px; padding: 4px 8px 10px; }
 .user-card .info { flex: 1; min-width: 0; }
 .user-card .name { font-weight: 700; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .user-card .role { font-size: 12px; color: var(--text-3); }
+.nav-link.logout { width: 100%; border: 0; background: none; text-align: left; }
+.nav-link.logout, .btn.logout { color: var(--absent); }
+.nav-link.logout:hover { background: var(--absent-bg); }
+.me-btn { display: none; }
 
 /* clip: birorta element sahifani kengaytirsa, telefonda pastki menyu ekrandan chiqib ketadi */
 .main { flex: 1; margin-left: var(--sidebar-w); min-width: 0; display: flex; flex-direction: column; overflow-x: clip; }
@@ -176,9 +179,11 @@ input, select, textarea { font: inherit; color: inherit; }
 .backdrop { display: none; }
 
 @media (max-width: 960px) {
-  .sidebar { transform: translateX(-100%); }
+  /* Pastki menyudan (45) baland: aks holda chiqish tugmasi uning ostida qolib, bosilmaydi */
+  .sidebar { transform: translateX(-100%); z-index: 60; }
   .sidebar.open { transform: none; box-shadow: var(--shadow-lg); }
-  .backdrop.show { display: block; position: fixed; inset: 0; background: var(--overlay); z-index: 35; animation: fade .2s; }
+  .backdrop.show { display: block; position: fixed; inset: 0; background: var(--overlay); z-index: 55; animation: fade .2s; }
+  .me-btn { display: grid; flex-shrink: 0; padding: 4px; margin: -4px; border: 0; border-radius: 50%; background: none; }
   .main { margin-left: 0; }
   .icon-btn.menu-btn { display: inline-grid; }
   .topbar { padding: 0 16px; }

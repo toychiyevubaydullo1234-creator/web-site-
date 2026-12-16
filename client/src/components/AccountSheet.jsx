@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { AtSign, ChevronRight, IdCard, KeyRound, Pencil, Phone, ShieldAlert, Trash2 } from 'lucide-react';
+import { Link, useNavigate, useOutletContext } from 'react-router-dom';
+import { AtSign, ChevronRight, IdCard, KeyRound, LogOut, Pencil, Phone, ShieldAlert, Trash2 } from 'lucide-react';
 import { api, setToken } from '../api';
 import { useAuth, useToast } from '../context';
 import { ROLES, contextOf, isTouch, loginProblem, makePassword, passwordProblem, suggestLogin } from '../accounts';
@@ -119,6 +119,7 @@ function CreateForm({ start, taken, onDirty, onClose, onCreated }) {
 
 function AccountView({ account: a, go, onClose }) {
   const nav = useNavigate();
+  const { askLogout } = useOutletContext();
   const context = a.role !== 'admin' && contextOf(a);
   const items = [
     { icon: KeyRound, label: a.self ? 'Parolni almashtirish' : a.hasPassword ? 'Yangi parol berish' : 'Parol berish', onClick: () => go('password') },
@@ -127,7 +128,9 @@ function AccountView({ account: a, go, onClose }) {
       ? { icon: IdCard, label: "O'quvchi kartasini ochish", onClick: () => nav('/students', { state: { open: a.id } }) }
       : { icon: Pencil, label: "Ma'lumotlarni tahrirlash", onClick: () => go('edit') },
     a.phone && { icon: Phone, label: a.phone, href: `tel:${a.phone.replace(/[^\d+]/g, '')}` },
-    !a.self && { icon: Trash2, label: "Hisobni o'chirish", danger: true, onClick: () => go('delete') },
+    a.self
+      ? { icon: LogOut, label: 'Hisobdan chiqish', danger: true, onClick: askLogout }
+      : { icon: Trash2, label: "Hisobni o'chirish", danger: true, onClick: () => go('delete') },
   ].filter(Boolean);
   return (
     <>

@@ -98,6 +98,7 @@ export function Sheet({ open, onClose, label, wide, dismissible = true, children
   const drag = useRef(null);
   const pressed = useRef(false);
   const latest = useRef(null);
+  const id = useRef({}).current;
   const [mounted, setMounted] = useState(open);
 
   latest.current = { onClose, dismissible };
@@ -114,7 +115,6 @@ export function Sheet({ open, onClose, label, wide, dismissible = true, children
 
   useEffect(() => {
     if (!open) return undefined;
-    const id = {};
     if (sheets.push(id) === 1) lockScroll(true);
     Object.assign(box.current.style, { transform: '', transition: '' }); // surib yopilgan oyna qayta ochilsa
     if (!box.current.contains(document.activeElement)) box.current.focus({ preventScroll: true });
@@ -130,7 +130,12 @@ export function Sheet({ open, onClose, label, wide, dismissible = true, children
       if (!sheets.length) lockScroll(false);
       opener.current?.focus?.({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, id]);
+
+  // Oyna ichida qadam almashib, bosilgan tugma yo'qolsa, fokus orqadagi sahifaga tushib ketmasin
+  useEffect(() => {
+    if (open && sheets[sheets.length - 1] === id && document.activeElement === document.body) box.current.focus({ preventScroll: true });
+  });
 
   if (!mounted) return null;
 

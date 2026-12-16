@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Sun, Moon, KeyRound, User } from 'lucide-react';
+import { Link, useOutletContext } from 'react-router-dom';
+import { Sun, Moon, KeyRound, LogOut, User } from 'lucide-react';
 import { api } from '../api';
 import { useAuth, useTheme, useToast } from '../context';
 import { Avatar, Field } from '../components/ui';
@@ -8,6 +8,7 @@ import { Avatar, Field } from '../components/ui';
 export default function Profile() {
   const { user, setUser, isAdmin } = useAuth();
   const { theme, toggle } = useTheme();
+  const { askLogout } = useOutletContext();
   const toast = useToast();
   const [name, setName] = useState(user.name);
   const [busy, setBusy] = useState(false);
@@ -63,6 +64,7 @@ export default function Profile() {
               </div>
             </div>
           </div>
+          <button type="button" className="btn btn-secondary btn-lg logout" onClick={askLogout}><LogOut size={18} />Hisobdan chiqish</button>
         </div>
       </div>
     </>

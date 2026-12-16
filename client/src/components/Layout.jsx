@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, GraduationCap, UserSquare2, Send, Sun, Moon, Menu, LogOut, Settings, BookOpen,
-  Gift, Trophy, Home, ClipboardCheck, KeyRound,
+  Gift, Trophy, Home, ClipboardCheck, KeyRound, ChevronRight,
 } from 'lucide-react';
 import { useAuth, useTheme } from '../context';
-import { Avatar } from './ui';
+import { ROLES } from '../accounts';
+import { Avatar, Sheet, SheetHead } from './ui';
 
 export function ThemeToggle() {
   const { theme, toggle } = useTheme();
@@ -13,6 +14,42 @@ export function ThemeToggle() {
     <button className="icon-btn theme-toggle" onClick={toggle} aria-label="Rejimni almashtirish" title={theme === 'dark' ? "Yorug' rejim" : "Qorong'i rejim"}>
       {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
     </button>
+  );
+}
+
+/** Kim kirgani, sozlamalar va hisobdan chiqish. view: 'menu' (avatar bosilganda) yoki 'leave' (chiqishni tasdiqlash) */
+function MyAccount({ view, setView, onLogout }) {
+  const { user, isAdmin } = useAuth();
+  const close = () => setView(null);
+  return (
+    <Sheet open={!!view} onClose={close} label={view === 'leave' ? 'Hisobdan chiqish' : 'Hisobim'}>
+      {view === 'leave' ? (
+        <>
+          <SheetHead title="Hisobdan chiqasizmi?" onClose={close} />
+          <div className="modal-body">
+            <p>
+              Qayta kirish uchun <b>{user.username}</b> logini va parolingiz kerak bo'ladi.{' '}
+              {isAdmin ? 'Parolni eslay olmasangiz, hozir chiqmang.' : 'Parolni unutsangiz, administrator yangisini beradi.'}
+            </p>
+          </div>
+          <div className="modal-foot">
+            <button type="button" className="btn btn-secondary btn-lg" onClick={close}>Bekor qilish</button>
+            <button type="button" className="btn btn-danger btn-lg" onClick={onLogout}>Chiqish</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <SheetHead lead={<Avatar name={user.name} size="lg" />} title={user.name} subtitle={`${ROLES[user.role].label} · ${user.username}`} onClose={close} />
+          <div className="modal-body">
+            <div className="menu">
+              {user.role !== 'student' && <Link to="/profile" onClick={close}><Settings size={20} /><span>Sozlamalar</span><ChevronRight size={18} /></Link>}
+              {isAdmin && <Link to={`/accounts?id=${user.id}`} state={{ sheet: 1 }} onClick={close}><KeyRound size={20} /><span>Login yoki parolni almashtirish</span><ChevronRight size={18} /></Link>}
+              <button type="button" className="danger" onClick={() => setView('leave')}><LogOut size={20} /><span>Hisobdan chiqish</span></button>
+            </div>
+          </div>
+        </>
+      )}
+    </Sheet>
   );
 }
 
@@ -63,10 +100,11 @@ export default function Layout() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [account, setAccount] = useState(null); // MyAccount ko'rinishi
   const loc = useLocation();
   const nav = useNavigate();
 
-  useEffect(() => setOpen(false), [loc.pathname]);
+  useEffect(() => { setOpen(false); setAccount(null); }, [loc.pathname]);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -85,6 +123,7 @@ export default function Layout() {
     ? links.main
     : [...links.main, ...(role === 'admin' ? links.admin.slice(0, 2) : links.account)];
 
+  const askLogout = () => { setOpen(false); setAccount('leave'); };
   const doLogout = () => { logout(); nav('/login'); };
 
   return (
@@ -122,8 +161,8 @@ export default function Layout() {
               <div className="name">{user.name}</div>
               <div className="role">{role === 'admin' ? 'Administrator' : role === 'teacher' ? user.subject || "O'qituvchi" : user.groupName || "O'quvchi"}</div>
             </div>
-            <button className="icon-btn plain sm" onClick={doLogout} aria-label="Chiqish" title="Chiqish"><LogOut size={17} /></button>
           </div>
+          <button type="button" className="nav-link logout" onClick={askLogout}><LogOut size={19} />Hisobdan chiqish</button>
         </div>
       </aside>
       <div className={`backdrop ${open ? 'show' : ''}`} onClick={() => setOpen(false)} />
@@ -138,10 +177,10 @@ export default function Layout() {
             {isDetail ? <><span className="crumb hide-sm">{title}</span><span className="crumb hide-sm">/</span><span>Batafsil</span></> : title}
           </div>
           <ThemeToggle />
-          {role === 'student' && <button className="icon-btn" onClick={doLogout} aria-label="Chiqish" title="Chiqish"><LogOut size={18} /></button>}
+          <button type="button" className="me-btn" onClick={() => setAccount('menu')} aria-label="Hisobim" aria-haspopup="dialog"><Avatar name={user.name} /></button>
         </header>
         <main className="content">
-          <Outlet />
+          <Outlet context={{ askLogout }} />
         </main>
       </div>
 
@@ -152,6 +191,8 @@ export default function Layout() {
           </NavLink>
         ))}
       </nav>
+
+      <MyAccount view={account} setView={setAccount} onLogout={doLogout} />
     </div>
   );
 }
