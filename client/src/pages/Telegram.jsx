@@ -101,8 +101,8 @@ export default function Telegram() {
               {[
                 ['Bot yarating', <>Telegramda <a className="link" href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a> ga <code>/newbot</code> yuboring va bot nomini kiriting.</>],
                 ['Tokenni kiriting', "BotFather bergan tokenni chap tomondagi maydonga qo'yib, \"Saqlash va ulash\" ni bosing."],
-                ['Login va parolni bering', <><Link className="link" to="/accounts">Hisoblar</Link> bo'limida o'quvchiga login va parol bering va ota-onasiga yuboring.</>],
-                ["Ota-ona botga kiradi", "Ota-ona botda /start bosib, farzandining login va parolini yozadi — shundan so'ng barcha xabarlar real vaqtda boradi."],
+                ['Login va parolni bering', <><Link className="link" to="/parents">Ota-onalar</Link> bo'limida hisob oching va login-parolini ota-onaga yuboring.</>],
+                ['Ota-ona botga kiradi', "Botda /start bosib, shu login va parolni yozadi. Shundan keyin hamma xabar darhol boradi. Farzandining logini bilan kirsa ham bo'ladi."],
               ].map(([t, d], i) => (
                 <li key={i} className="row" style={{ alignItems: 'flex-start', gap: 14 }}>
                   <span className="rank-num" style={{ background: 'var(--tg-bg)', color: 'var(--tg)', flexShrink: 0 }}>{i + 1}</span>

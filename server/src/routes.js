@@ -6,11 +6,12 @@ import {
   tooManyAttempts, registerFail, clearFails,
 } from './auth.js';
 import studentRoutes from './student-routes.js';
+import parentRoutes from './parent-routes.js';
 import accountRoutes, { createStudent, studentsWithoutPassword } from './accounts.js';
 import {
   groupStudents, leaderboard, rankOf, attendanceStats, avgActivity,
   findAttendance, findActivity, coinsOnDate, canAccessGroup, visibleGroups,
-  groupExams, availableCoins,
+  groupExams, availableCoins, parentsOf,
 } from './services.js';
 import * as tg from './telegram.js';
 
@@ -54,6 +55,7 @@ r.get('/auth/me', (req, res) => {
 });
 
 r.use('/student', studentRoutes);
+r.use('/parent', parentRoutes);
 
 // Quyidagi barcha marshrutlar faqat admin va o'qituvchilar uchun
 r.use(requireStaff);
@@ -328,7 +330,11 @@ r.get('/students/:id', (req, res) => {
   const coins = data.coinTx.filter((t) => t.studentId === s.id).slice(-50).reverse()
     .map((t) => ({ ...t, by: data.users.find((u) => u.id === t.teacherId)?.name }));
   const notifications = data.notifications.filter((n) => n.studentId === s.id).slice(0, 20);
-  res.json({ ...studentView(s), history: { attendance: att, activity: act, coins, notifications } });
+  res.json({
+    ...studentView(s),
+    ...(req.user.role === 'admin' && { parentAccounts: parentsOf(s).map((u) => ({ id: u.id, name: u.name, login: u.username })) }),
+    history: { attendance: att, activity: act, coins, notifications },
+  });
 });
 
 r.post('/students', wrap(async (req, res) => {

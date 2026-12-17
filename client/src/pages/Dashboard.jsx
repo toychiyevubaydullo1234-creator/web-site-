@@ -37,7 +37,7 @@ function TodayAttendance({ today }) {
       <div className="stack" aria-hidden>
         {total ? items.filter((i) => i.value).map((i) => <div key={i.key} style={{ width: `${(i.value / total) * 100}%`, background: i.color }} />) : null}
       </div>
-      <div className="grid grid-3" style={{ gap: 10 }}>
+      <div className="mini-stats">
         {items.map((i) => (
           <div key={i.key} className="mini-stat">
             <span className="row" style={{ gap: 6 }}><i style={{ width: 9, height: 9, borderRadius: 3, background: i.color, display: 'inline-block' }} />{i.label}</span>
@@ -93,7 +93,7 @@ export default function Dashboard() {
       {data?.noPassword > 0 && (
         <Link to="/accounts?f=nopass" className="card row" style={{ marginBottom: 18, padding: 16, gap: 12 }}>
           <span className="stat-icon tone-primary"><KeyRound size={20} /></span>
-          <div style={{ flex: 1 }}><b>{data.noPassword} ta o'quvchiga parol berilmagan</b><p className="muted" style={{ fontSize: 13 }}>Ular kabinetga, ota-onasi esa botga kira olmaydi</p></div>
+          <div style={{ flex: 1 }}><b>{data.noPassword} ta o'quvchiga parol berilmagan</b><p className="muted" style={{ fontSize: 13 }}>Ular o'z kabinetiga kira olmaydi</p></div>
           <ArrowRight size={18} />
         </Link>
       )}
@@ -101,9 +101,9 @@ export default function Dashboard() {
       <div className="grid grid-4" style={{ marginBottom: 18 }}>
         {loading || !data ? [0, 1, 2, 3].map((i) => <div key={i} className="card stat"><Skeleton h={58} /></div>) : <>
           <Stat icon={BookOpen} tone="primary" label="Guruhlar" value={data.counts.groups} hint="Faol guruhlar" />
-          <Stat icon={GraduationCap} tone="present" label="O'quvchilar" value={data.counts.students} hint={`${data.counts.linkedParents} tasi Telegramga ulangan`} />
+          <Stat icon={GraduationCap} tone="primary" label="O'quvchilar" value={data.counts.students} hint={`${data.counts.linkedParents} tasi Telegramga ulangan`} />
           {isAdmin
-            ? <Stat icon={UserSquare2} tone="excused" label="O'qituvchilar" value={data.counts.teachers} hint="Faol o'qituvchilar" />
+            ? <Stat icon={UserSquare2} tone="primary" label="O'qituvchilar" value={data.counts.teachers} hint="Faol o'qituvchilar" />
             : <Stat icon={Send} tone="tg" label="Ota-onalar" value={data.counts.linkedParents} hint="Botga ulangan" />}
           <Stat icon={Coins} tone="coin" label="Jami coinlar" value={data.counts.totalCoins.toLocaleString('uz')} hint="Barcha o'quvchilarda" />
         </>}

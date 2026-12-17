@@ -1,8 +1,8 @@
-/* EduPanel service worker.
+/* Interactive Education service worker.
  * Vazifasi: internet yo'q paytda oq ekran o'rniga "Internet yo'q" sahifasini ko'rsatish.
  * API so'rovlari va boshqa saytlar (shriftlar) keshlanmaydi — ma'lumot har doim yangi bo'ladi.
  * Statik fayllarni brauzerning HTTP keshi saqlaydi (vercel.json'dagi /assets sarlavhalari). */
-const CACHE = 'edupanel-offline-v1';
+const CACHE = 'panel-offline-v2'; // offline.html o'zgarsa, raqamini oshiring
 const OFFLINE_URL = '/offline.html';
 const PRECACHE = [OFFLINE_URL, '/favicon.svg', '/icons/icon-192.png'];
 

@@ -4,19 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex" />
-  <title>Internet yo'q — EduPanel</title>
+  <meta name="theme-color" content="#f3f7fd" />
+  <title>Internet yo'q | Interactive Education</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <script>
     (function () {
-      var t = null;
-      try { t = localStorage.getItem('theme'); } catch (e) {}
-      if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      document.documentElement.dataset.theme = t;
+      var dark = false;
+      try { dark = localStorage.getItem('panel_theme') === 'dark'; } catch (e) {}
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      if (dark) document.querySelector('meta[name="theme-color"]').content = '#071225';
     })();
   </script>
   <style>
-    :root { --bg: #f5f6fa; --surface: #fff; --text: #0f172a; --text-2: #475569; --border: #e6e8f0; --primary: #4f46e5; --on-primary: #fff; }
-    [data-theme='dark'] { --bg: #0b0d15; --surface: #12151f; --text: #e8eaf2; --text-2: #9aa3b8; --border: #232838; --primary: #7c83ff; --on-primary: #0b0d15; }
+    :root { --bg: #f3f7fd; --text: #0b1d3c; --text-2: #44587c; --primary: #144ea3; --on-primary: #fff; }
+    [data-theme='dark'] { --bg: #071225; --text: #ebf2fc; --text-2: #a9bbd8; --primary: #7fb0ff; --on-primary: #071225; }
     * { box-sizing: border-box; margin: 0; }
     html, body { height: 100%; }
     body {
@@ -24,11 +25,11 @@
       font: 15px/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased;
     }
     .card { width: 100%; max-width: 380px; text-align: center; }
-    .logo { width: 72px; height: 72px; margin: 0 auto 22px; filter: drop-shadow(0 10px 18px rgba(99, 102, 241, .35)); }
+    .logo { display: block; width: 84px; height: 84px; margin: 0 auto 22px; border-radius: 50%; box-shadow: 0 14px 28px -12px rgba(14, 55, 119, .6); }
     h1 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
     p { color: var(--text-2); margin-top: 8px; }
     button {
-      margin-top: 24px; width: 100%; height: 48px; border: 0; border-radius: 14px; cursor: pointer;
+      margin-top: 24px; width: 100%; height: 50px; border: 0; border-radius: 14px; cursor: pointer;
       background: var(--primary); color: var(--on-primary); font: inherit; font-weight: 700;
     }
     button:active { transform: scale(.98); }
@@ -37,16 +38,12 @@
 </head>
 <body>
   <main class="card">
-    <svg class="logo" viewBox="0 0 72 72" aria-hidden="true">
-      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset=".6" stop-color="#8b5cf6"/><stop offset="1" stop-color="#d946ef"/></linearGradient></defs>
-      <rect width="72" height="72" rx="20" fill="url(#g)"/>
-      <g transform="translate(13.7 13.7) scale(1.8)" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none">
-        <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" fill="#fff"/>
-        <path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>
-      </g>
+    <svg class="logo" viewBox="0 0 512 512" aria-hidden="true">
+      <circle cx="256" cy="256" r="256" fill="#fff" /><circle cx="256" cy="256" r="238" fill="#0e3777" />
+      <path fill="#fff" transform="translate(-199.5 -57.6) scale(1.62)" d="M190.9 203.4C224.4 175.6 234.6 220.4 241 224.9C243.3 226.5 245.9 226.1 247.6 223.4C252.6 215.2 262.3 196.8 266.9 190C285.9 161.8 313.9 137.3 344.4 122.5C354.2 117.7 363.4 114.6 373.4 117.6C363 121.7 354.8 127.7 346.6 133.7C284.9 178.8 260.6 258.6 251.4 268C247.6 271.9 242.4 271 238.3 268.7C224.9 261.2 226.1 230.6 207.4 214.2C202.4 209.8 196.4 206.6 190.9 203.4Z" />
     </svg>
     <h1>Internet aloqasi yo'q</h1>
-    <p>EduPanel ma'lumotlarni serverdan oladi. Internetni tekshirib, qayta urinib ko'ring.</p>
+    <p>Ma'lumotlar internetdan olinadi. Aloqani tekshirib, qayta urinib ko'ring.</p>
     <button type="button" onclick="location.reload()">Qayta urinish</button>
     <p class="hint">Aloqa tiklanganda sahifa o'zi yangilanadi.</p>
   </main>

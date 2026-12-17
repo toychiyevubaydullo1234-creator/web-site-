@@ -4,7 +4,7 @@ import { data, save, uid, today, isoDaysAgo, exclusive, sync } from './db.js';
 import { IS_VERCEL, keepAlive } from './runtime.js';
 import {
   STATUS, leaderboard, rankOf, attendanceStats, avgActivity, findAttendance, findActivity, coinsOnDate,
-  groupExams, examRank, studentExamResults, periodStats, activeRewards, availableCoins, studentProfile,
+  groupExams, examRank, studentExamResults, periodStats, activeRewards, availableCoins, studentProfile, childrenOf,
 } from './services.js';
 
 const API = 'https://api.telegram.org/bot';
@@ -454,22 +454,23 @@ function askLogin(chatId, again = false) {
   const prev = sessions.get(chatId) || {};
   sessions.set(chatId, { ...prev, step: 'login' });
   sendMessage(chatId, again
-    ? "👤 Farzandingizning <b>loginini</b> kiriting:"
+    ? '👤 <b>Loginni</b> kiriting:'
     : [
       '👋 <b>Assalomu alaykum!</b>', BLANK,
       "Bu bot orqali farzandingizning o'quv markazidagi natijalarini real vaqtda kuzatasiz:",
       '• 📋 Davomat (keldi / sababli / sababsiz)',
       '• ⭐ Darsdagi faollik va 🥇 imtihonlar',
       '• 🪙 Coinlar, 🏆 reyting va 🎁 sovg\'alar', BLANK,
-      "🔐 Kirish uchun o'quv markazidan olingan <b>login</b> va <b>parol</b> kerak.", BLANK,
-      "👤 Farzandingizning <b>loginini</b> kiriting:",
+      "🔐 Kirish uchun o'quv markazidan olingan <b>login</b> va <b>parol</b> kerak.",
+      "O'zingizning loginingiz ham, farzandingizniki ham bo'ladi.", BLANK,
+      '👤 <b>Loginni</b> kiriting:',
     ].join('\n'), { markup: linkedStudents(chatId).length ? 'cancel' : 'remove' });
 }
 
-function welcomeLinked(chatId, student) {
+function welcomeLinked(chatId, students) {
   sendMessage(chatId, [
     '✅ <b>Muvaffaqiyatli kirdingiz!</b>', BLANK,
-    SECTIONS[BTN.rating](student), BLANK,
+    students.map(SECTIONS[BTN.rating]).join(SEP), BLANK,
     "Endi davomat, faollik, coin va imtihon natijalari haqida xabarlar shu yerga <b>real vaqtda</b> keladi.",
     "Quyidagi menyudan kerakli bo'limni tanlang 👇",
   ].join('\n'), { markup: 'main' });
@@ -495,8 +496,9 @@ async function handleLoginFlow(msg, sess) {
     // Parol yozilgan xabarni chatdan o'chiramiz (xavfsizlik uchun)
     api('deleteMessage', { chat_id: chatId, message_id: msg.message_id }).catch(() => {});
     const student = data.students.find((s) => s.active !== false && s.login === sess.login);
-    const ok = student?.passwordHash && (await bcrypt.compare(text, student.passwordHash));
-    if (!ok) {
+    const parent = !student && data.users.find((u) => u.role === 'parent' && u.active !== false && u.username === sess.login);
+    const hash = (student || parent)?.passwordHash;
+    if (!hash || !(await bcrypt.compare(text, hash))) {
       const fails = (sess.fails || 0) + 1;
       const blockedUntil = fails >= 5 ? Date.now() + 10 * 60e3 : 0;
       sessions.set(chatId, { step: 'login', fails: blockedUntil ? 0 : fails, blockedUntil });
@@ -506,17 +508,24 @@ async function handleLoginFlow(msg, sess) {
       return;
     }
     sessions.delete(chatId);
-    student.parents = student.parents || [];
-    if (!student.parents.some((p) => p.chatId === chatId)) {
-      student.parents.push({
+    const students = student ? [student] : childrenOf(parent);
+    if (!students.length) {
+      sendMessage(chatId, "ℹ️ Hisobingizga hali farzand biriktirilmagan. O'quv markaz administratoriga ayting.", { markup: 'remove' });
+      return;
+    }
+    for (const s of students) {
+      s.parents = s.parents || [];
+      if (s.parents.some((p) => p.chatId === chatId)) continue;
+      s.parents.push({
         chatId,
         name: [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' '),
         username: msg.from?.username || '',
         linkedAt: new Date().toISOString(),
+        ...(parent && { accountId: parent.id }), // hisobdagi farzandlar o'zgarsa, accounts.js shu belgi bo'yicha moslaydi
       });
-      save();
     }
-    welcomeLinked(chatId, student);
+    save();
+    welcomeLinked(chatId, students);
   }
 }
 

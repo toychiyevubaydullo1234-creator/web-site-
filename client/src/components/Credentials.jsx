@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, CircleAlert, Copy, Eye, EyeOff, GraduationCap, KeyRound, Pencil, Plus, RefreshCw, Send, Share2 } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Check, ChevronRight, CircleAlert, Copy, Eye, EyeOff, KeyRound, Pencil, Plus, RefreshCw, Send, Share2, UsersRound } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context';
 import {
   ROLES, cleanLogin, contextOf, copyText, credentialsText, isEasyPassword, isTouch, loginProblem, makePassword, passwordProblem,
 } from '../accounts';
+import Logo, { BRAND } from './Logo';
 import { Field, Sheet, SheetHead } from './ui';
 
 /* ───────────── Nusxalash ───────────── */
@@ -40,7 +42,7 @@ function Ticket({ account, credentials: { login, password } }) {
   return (
     <div className="ticket">
       <div className="ticket-top">
-        <div className="ticket-brand"><GraduationCap size={17} />EduPanel<role.icon size={22} /></div>
+        <div className="ticket-brand"><Logo size={26} />{BRAND}<role.icon size={22} /></div>
         <b>{account.name}</b>
         <span>{role.label}{context && ` · ${context}`}</span>
       </div>
@@ -60,8 +62,8 @@ function Ticket({ account, credentials: { login, password } }) {
   );
 }
 
-/** Login yoki parol berilgandan keyingi ko'rinish: nusxalash va ulashish */
-export function Issued({ title, account, credentials, onClose, onMore }) {
+/** Login yoki parol berilgandan keyingi ko'rinish: nusxalash va ulashish. onParent: o'quvchining ota-onasiga ham hisob ochish */
+export function Issued({ title, account, credentials, onClose, onMore, onParent }) {
   const { botUsername } = useAuth();
   const text = credentialsText({ ...account, ...credentials }, botUsername);
   const [copied, copy] = useCopy(text);
@@ -76,8 +78,13 @@ export function Issued({ title, account, credentials, onClose, onMore }) {
           {credentials.password
             ? "Parol faqat hozir ko'rinadi. Keyin uni ko'rib bo'lmaydi, faqat yangisini berish mumkin."
             : "Parol o'zgarmadi. Endi shu yangi login bilan kiriladi."}
-          {account.role === 'student' && botUsername && ` Ota-ona Telegramdagi @${botUsername} botiga ham shu login va parol bilan kiradi.`}
+          {account.role === 'parent' && botUsername && ` Telegramdagi @${botUsername} botiga ham shu login va parol bilan kiradi.`}
         </p>
+        {onParent && (
+          <div className="menu">
+            <button type="button" onClick={onParent}><UsersRound size={20} /><span>Ota-onasiga ham hisob ochish</span><ChevronRight size={18} /></button>
+          </div>
+        )}
       </div>
       <div className="modal-foot">
         {onMore && <button type="button" className="btn btn-ghost btn-lg more" onClick={onMore}><Plus size={18} />Yana hisob qo'shish</button>}
@@ -92,9 +99,13 @@ export function Issued({ title, account, credentials, onClose, onMore }) {
 
 /** O'quvchi qo'shilgandan keyin kirish ma'lumotlarini ko'rsatadi */
 export function CredentialsModal({ data, onClose }) {
+  const nav = useNavigate();
   return (
     <Sheet open={!!data} onClose={onClose} label="Hisob tayyor" dismissible={false}>
-      {data && <Issued title="Hisob tayyor" account={data.account} credentials={data.credentials} onClose={onClose} />}
+      {data && (
+        <Issued title="Hisob tayyor" account={data.account} credentials={data.credentials} onClose={onClose}
+          onParent={() => nav(`/parents?new=parent&child=${data.account.id}`, { state: { sheet: 1 } })} />
+      )}
     </Sheet>
   );
 }
@@ -235,7 +246,7 @@ export function AccessPanel({ login, hasPassword }) {
 
 /** O'quvchi kartasidagi kirish bo'limi: admin o'zgartiradi, o'qituvchi faqat loginni ko'radi */
 export function CredentialsCard({ student, onUpdated }) {
-  const { isAdmin, botUsername } = useAuth();
+  const { isAdmin } = useAuth();
   const [what, setWhat] = useState(null);
   const [issued, setIssued] = useState(null);
   const account = { ...student, role: 'student' };
@@ -255,12 +266,18 @@ export function CredentialsCard({ student, onUpdated }) {
           <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => open('login')}><Pencil size={16} />Yangi login</button>
         </div>
       )}
-      <p className="sheet-note" style={{ marginTop: 10 }}>
-        {!isAdmin && 'Login va parolni administrator beradi va almashtiradi. '}
-        {botUsername
-          ? <>Ota-ona <a className="link" href={`https://t.me/${botUsername}`} target="_blank" rel="noreferrer">@{botUsername}</a> botiga ham shu login va parol bilan kiradi.</>
-          : 'Telegram bot ulangach, ota-ona botga ham shu login va parol bilan kiradi.'}
-      </p>
+      {!isAdmin && <p className="sheet-note" style={{ marginTop: 10 }}>Login va parolni administrator beradi va almashtiradi.</p>}
+
+      {isAdmin && (
+        <div className="menu boxed">
+          {student.parentAccounts.map((p) => (
+            <Link key={p.id} to={`/parents?id=${p.id}`} state={{ sheet: 1 }}><UsersRound size={20} /><span>{p.name}<small>Ota-ona · {p.login}</small></span><ChevronRight size={18} /></Link>
+          ))}
+          {!student.parentAccounts.length && (
+            <Link to={`/parents?new=parent&child=${student.id}`} state={{ sheet: 1 }}><UsersRound size={20} /><span>Ota-onasiga hisob ochish<small>Farzandini o'z logini bilan ko'radi</small></span><ChevronRight size={18} /></Link>
+          )}
+        </div>
+      )}
 
       <Sheet open={!!what} onClose={() => setWhat(null)} label="Kirish ma'lumotlari" dismissible={!issued}>
         {issued

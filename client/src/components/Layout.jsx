@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, GraduationCap, UserSquare2, Send, Sun, Moon, Menu, LogOut, Settings, BookOpen,
-  Gift, Trophy, Home, ClipboardCheck, KeyRound, ChevronRight,
+  LayoutDashboard, GraduationCap, UserSquare2, UsersRound, Send, Sun, Moon, Menu, LogOut, Settings, BookOpen,
+  Gift, Trophy, Home, ClipboardCheck, CalendarCheck, KeyRound, ChevronRight,
 } from 'lucide-react';
 import { useAuth, useTheme } from '../context';
 import { ROLES } from '../accounts';
+import Logo, { BRAND } from './Logo';
 import { Avatar, Sheet, SheetHead } from './ui';
 
 export function ThemeToggle() {
@@ -19,7 +20,7 @@ export function ThemeToggle() {
 
 /** Kim kirgani, sozlamalar va hisobdan chiqish. view: 'menu' (avatar bosilganda) yoki 'leave' (chiqishni tasdiqlash) */
 function MyAccount({ view, setView, onLogout }) {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, isStaff } = useAuth();
   const close = () => setView(null);
   return (
     <Sheet open={!!view} onClose={close} label={view === 'leave' ? 'Hisobdan chiqish' : 'Hisobim'}>
@@ -33,8 +34,9 @@ function MyAccount({ view, setView, onLogout }) {
             </p>
           </div>
           <div className="modal-foot">
-            <button type="button" className="btn btn-secondary btn-lg" onClick={close}>Bekor qilish</button>
-            <button type="button" className="btn btn-danger btn-lg" onClick={onLogout}>Chiqish</button>
+            {/* Telefonda faqat qizil tugma: u bosilgan joyning ustida chiqadi, yana bossa hisobdan chiqadi */}
+            <button type="button" className="btn btn-secondary btn-lg cancel" onClick={close}>Bekor qilish</button>
+            <button type="button" className="btn btn-danger btn-lg" onClick={onLogout}><LogOut size={19} />Hisobdan chiqish</button>
           </div>
         </>
       ) : (
@@ -42,7 +44,7 @@ function MyAccount({ view, setView, onLogout }) {
           <SheetHead lead={<Avatar name={user.name} size="lg" />} title={user.name} subtitle={`${ROLES[user.role].label} · ${user.username}`} onClose={close} />
           <div className="modal-body">
             <div className="menu">
-              {user.role !== 'student' && <Link to="/profile" onClick={close}><Settings size={20} /><span>Sozlamalar</span><ChevronRight size={18} /></Link>}
+              {isStaff && <Link to="/profile" onClick={close}><Settings size={20} /><span>Sozlamalar</span><ChevronRight size={18} /></Link>}
               {isAdmin && <Link to={`/accounts?id=${user.id}`} state={{ sheet: 1 }} onClick={close}><KeyRound size={20} /><span>Login yoki parolni almashtirish</span><ChevronRight size={18} /></Link>}
               <button type="button" className="danger" onClick={() => setView('leave')}><LogOut size={20} /><span>Hisobdan chiqish</span></button>
             </div>
@@ -58,27 +60,35 @@ const TITLES = {
   '/groups': 'Guruhlar',
   '/students': "O'quvchilar",
   '/teachers': "O'qituvchilar",
+  '/parents': 'Ota-onalar',
   '/accounts': 'Hisoblar',
   '/rewards': "Sovg'alar",
   '/telegram': 'Telegram bot',
   '/profile': 'Sozlamalar',
+  '/attendance': 'Davomat',
   '/rating': 'Reyting',
   '/results': 'Natijalar',
 };
 
+const CABINET = {
+  student: [
+    { to: '/', icon: Home, label: 'Bosh sahifa', short: 'Asosiy', end: true },
+    { to: '/rating', icon: Trophy, label: 'Reyting', short: 'Reyting' },
+    { to: '/rewards', icon: Gift, label: "Sovg'alar", short: "Sovg'alar" },
+    { to: '/results', icon: ClipboardCheck, label: 'Imtihon natijalari', short: 'Natijalar' },
+  ],
+  parent: [
+    { to: '/', icon: Home, label: 'Bosh sahifa', short: 'Asosiy', end: true },
+    { to: '/attendance', icon: CalendarCheck, label: 'Davomat', short: 'Davomat' },
+    { to: '/results', icon: ClipboardCheck, label: 'Imtihon natijalari', short: 'Natijalar' },
+    { to: '/rating', icon: Trophy, label: 'Reyting', short: 'Reyting' },
+  ],
+};
+
+const PANEL = { admin: 'Admin paneli', teacher: "O'qituvchi paneli", parent: 'Ota-ona paneli', student: "O'quvchi kabineti" };
+
 function navFor(role) {
-  if (role === 'student') {
-    return {
-      main: [
-        { to: '/', icon: Home, label: 'Bosh sahifa', short: 'Asosiy', end: true },
-        { to: '/rating', icon: Trophy, label: 'Reyting', short: 'Reyting' },
-        { to: '/rewards', icon: Gift, label: "Sovg'alar", short: "Sovg'alar" },
-        { to: '/results', icon: ClipboardCheck, label: 'Imtihon natijalari', short: 'Natijalar' },
-      ],
-      admin: [],
-      account: [],
-    };
-  }
+  if (CABINET[role]) return { main: CABINET[role], admin: [], account: [] };
   const isAdmin = role === 'admin';
   return {
     main: [
@@ -88,6 +98,7 @@ function navFor(role) {
     ],
     admin: isAdmin ? [
       { to: '/accounts', icon: KeyRound, label: 'Hisoblar', short: 'Hisoblar' },
+      { to: '/parents', icon: UsersRound, label: 'Ota-onalar', short: 'Ota-onalar' },
       { to: '/rewards', icon: Gift, label: "Sovg'alar", short: "Sovg'alar" },
       { to: '/teachers', icon: UserSquare2, label: "O'qituvchilar", short: 'Ustozlar' },
       { to: '/telegram', icon: Send, label: 'Telegram bot', short: 'Bot' },
@@ -116,12 +127,9 @@ export default function Layout() {
   const base = '/' + (loc.pathname.split('/')[1] || '');
   const title = TITLES[base] || '';
   const isDetail = loc.pathname.split('/').length > 2;
-  const roleLabel = role === 'admin' ? 'Admin panel' : role === 'teacher' ? "O'qituvchi paneli" : "O'quvchi kabineti";
 
   // Mobil pastki menyu: eng ko'p ishlatiladigan 4–5 ta bo'lim
-  const bottom = role === 'student'
-    ? links.main
-    : [...links.main, ...(role === 'admin' ? links.admin.slice(0, 2) : links.account)];
+  const bottom = CABINET[role] || [...links.main, ...(role === 'admin' ? links.admin.slice(0, 2) : links.account)];
 
   const askLogout = () => { setOpen(false); setAccount('leave'); };
   const doLogout = () => { logout(); nav('/login'); };
@@ -130,14 +138,11 @@ export default function Layout() {
     <div className="shell">
       <aside className={`sidebar ${open ? 'open' : ''}`}>
         <div className="brand">
-          <div className="brand-logo"><GraduationCap size={21} /></div>
-          <div>
-            <div className="brand-name">EduPanel</div>
-            <div className="brand-sub">{roleLabel}</div>
-          </div>
+          <Logo size={46} />
+          <div className="brand-name">{BRAND}</div>
         </div>
         <nav className="nav">
-          <div className="nav-label">Asosiy</div>
+          <div className="nav-label">{PANEL[role]}</div>
           {links.main.map((l) => (
             <NavLink key={l.to} to={l.to} end={l.end} className="nav-link"><l.icon size={19} />{l.label}</NavLink>
           ))}
@@ -159,7 +164,7 @@ export default function Layout() {
             <Avatar name={user.name} />
             <div className="info">
               <div className="name">{user.name}</div>
-              <div className="role">{role === 'admin' ? 'Administrator' : role === 'teacher' ? user.subject || "O'qituvchi" : user.groupName || "O'quvchi"}</div>
+              <div className="role">{user.subject || user.groupName || ROLES[role].label}</div>
             </div>
           </div>
           <button type="button" className="nav-link logout" onClick={askLogout}><LogOut size={19} />Hisobdan chiqish</button>
@@ -170,9 +175,7 @@ export default function Layout() {
       <div className="main">
         <header className={`topbar ${scrolled ? 'scrolled' : ''}`}>
           <button className="icon-btn menu-btn" onClick={() => setOpen(true)} aria-label="Menyu"><Menu size={19} /></button>
-          <div className="topbar-brand">
-            <div className="brand-logo sm"><GraduationCap size={16} /></div>
-          </div>
+          <div className="topbar-brand"><Logo size={34} /></div>
           <div className="topbar-title">
             {isDetail ? <><span className="crumb hide-sm">{title}</span><span className="crumb hide-sm">/</span><span>Batafsil</span></> : title}
           </div>

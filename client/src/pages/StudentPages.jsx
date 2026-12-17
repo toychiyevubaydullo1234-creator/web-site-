@@ -1,19 +1,56 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Trophy, Gift, Star, CalendarCheck, TrendingUp, ClipboardCheck, ArrowRight, Clock, MapPin, UserSquare2, X, Send } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useOutletContext } from 'react-router-dom';
+import { Trophy, Gift, Star, CalendarCheck, TrendingUp, ClipboardCheck, ArrowRight, Clock, MapPin, Phone, UserSquare2, X } from 'lucide-react';
 import { api } from '../api';
+import { firstName } from '../accounts';
 import { useAuth, useToast } from '../context';
 import { Avatar, Coin, Empty, Skeleton, Stat, fmtDate, fmtTime, useFetch, weekdayShort } from '../components/ui';
 import { REWARD_TYPES } from './Rewards';
 
 const STATUS_COLOR = { present: 'var(--present-solid)', excused: 'var(--excused-solid)', absent: 'var(--absent-solid)' };
-const STATUS_ICON = { present: '✓', excused: 'S', absent: '✕' };
+export const STATUS_ICON = { present: '✓', excused: 'S', absent: '✕' };
 const ringColor = (p) => (p >= 85 ? 'var(--present-solid)' : p >= 60 ? 'var(--excused-solid)' : 'var(--absent-solid)');
+
+/** Reyting va natijalar ota-onada ham shu sahifalar: u tanlangan farzandini ko'radi (ParentCabinet base va child beradi) */
+const useCabinet = () => ({ base: '/student', ...useOutletContext() });
+
+/** Ilova fonda turib qayta ochilganda ma'lumot yangilanadi: «Bugun» kechagi kunni ko'rsatib qolmasin */
+export function useReturn(reload) {
+  useEffect(() => {
+    const onShow = () => { if (document.visibilityState === 'visible') reload(true); };
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
+  }, [reload]);
+}
+
+/** Guruh, o'qituvchi, dars vaqti. phone: ota-ona o'qituvchiga qo'ng'iroq qila oladi */
+export function GroupCard({ title, profile: p, phone }) {
+  const rows = [
+    [UserSquare2, "O'qituvchi", p.teacherName || 'Hali biriktirilmagan'],
+    [Clock, 'Dars vaqti', p.schedule],
+    [MapPin, 'Xona', p.room],
+  ].filter(([, , value]) => value);
+  return (
+    <div className="card">
+      <div className="card-head"><div><h2>{title}</h2></div></div>
+      <div className="card-body facts">
+        {rows.map(([Icon, label, value]) => (
+          <div key={label}>
+            <span className="stat-icon tone-primary"><Icon size={17} /></span>
+            <div><span>{label}</span><b>{value}</b></div>
+            {phone && Icon === UserSquare2 && p.teacherPhone && <a className="btn btn-secondary btn-sm" href={`tel:${p.teacherPhone.replace(/[^\d+]/g, '')}`}><Phone size={15} />Qo'ng'iroq</a>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /* ───────────── Bosh sahifa ───────────── */
 export function StudentHome() {
-  const { user, botUsername } = useAuth();
-  const { data } = useFetch(() => api.get('/student/overview'), []);
+  const { user } = useAuth();
+  const { data, reload } = useFetch(() => api.get('/student/overview'), []);
+  useReturn(reload);
   if (!data) return <div className="stack-v" style={{ gap: 16 }}><Skeleton h={200} style={{ borderRadius: 22 }} /><Skeleton h={120} /><Skeleton h={220} /></div>;
   const p = data.profile;
   const next = data.nextReward;
@@ -21,7 +58,7 @@ export function StudentHome() {
 
   return (
     <>
-      <div className="page-head"><div><h1>Salom, {user.name.split(' ')[0]}! 👋</h1><p>{p.groupName}{p.schedule ? ` · ${p.schedule}` : ''}</p></div></div>
+      <div className="page-head"><div><h1>Salom, {firstName(user.name)}! 👋</h1><p>{p.groupName}{p.schedule ? ` · ${p.schedule}` : ''}</p></div></div>
 
       <div className="hero" style={{ marginBottom: 18 }}>
         <div style={{ fontWeight: 700, opacity: .85 }}>Mening coinlarim</div>
@@ -43,8 +80,8 @@ export function StudentHome() {
       </div>
 
       <div className="grid grid-4" style={{ marginBottom: 18 }}>
-        <Stat icon={CalendarCheck} tone="present" label="Davomat" value={data.attendance.rate != null ? `${data.attendance.rate}%` : '—'} hint="Oxirgi 30 kun" />
-        <Stat icon={Star} tone="excused" label="Faollik" value={data.activityAvg != null ? `${data.activityAvg}/5` : '—'} hint="O'rtacha baho" />
+        <Stat icon={CalendarCheck} tone="primary" label="Davomat" value={data.attendance.rate != null ? `${data.attendance.rate}%` : '—'} hint="Oxirgi 30 kun" />
+        <Stat icon={Star} tone="primary" label="Faollik" value={data.activityAvg != null ? `${data.activityAvg}/5` : '—'} hint="O'rtacha baho" />
         <Stat icon={TrendingUp} tone="coin" label="Shu oy" value={`+${data.month.coinsEarned}`} hint="Topilgan coin" />
         <Stat icon={Trophy} tone="primary" label="Reyting" value={`${data.rank}/${data.total}`} hint="Guruhdagi o'rin" />
       </div>
@@ -72,15 +109,7 @@ export function StudentHome() {
             </div>
           </div>
         </div>
-        <div className="card">
-          <div className="card-head"><div><h3>Mening guruhim</h3></div></div>
-          <div className="card-body stack-v" style={{ gap: 10, fontSize: 13.5 }}>
-            <div className="row" style={{ gap: 10 }}><span className="stat-icon tone-primary" style={{ width: 34, height: 34 }}><UserSquare2 size={16} /></span><div><div className="subtle" style={{ fontSize: 12 }}>O'qituvchi</div><b>{p.teacherName || '—'}</b></div></div>
-            {p.schedule && <div className="row" style={{ gap: 10 }}><span className="stat-icon tone-excused" style={{ width: 34, height: 34 }}><Clock size={16} /></span><div><div className="subtle" style={{ fontSize: 12 }}>Dars vaqti</div><b>{p.schedule}</b></div></div>}
-            {p.room && <div className="row" style={{ gap: 10 }}><span className="stat-icon tone-present" style={{ width: 34, height: 34 }}><MapPin size={16} /></span><div><div className="subtle" style={{ fontSize: 12 }}>Xona</div><b>{p.room}</b></div></div>}
-            {botUsername && <a className="row link" style={{ gap: 8, marginTop: 4 }} href={`https://t.me/${botUsername}`} target="_blank" rel="noreferrer"><Send size={15} />Ota-onalar uchun bot: @{botUsername}</a>}
-          </div>
-        </div>
+        <GroupCard title="Mening guruhim" profile={p} />
       </div>
 
       <div className="grid grid-2">
@@ -123,7 +152,8 @@ export function StudentHome() {
 
 /* ───────────── Reyting ───────────── */
 export function StudentRating() {
-  const { data } = useFetch(() => api.get('/student/leaderboard'), []);
+  const { base, child } = useCabinet();
+  const { data } = useFetch(() => api.get(`${base}/leaderboard`), [base]);
   if (!data) return <Skeleton h={400} />;
   const rows = data.rows;
   const max = Math.max(1, ...rows.map((r) => r.coins));
@@ -137,7 +167,7 @@ export function StudentRating() {
             <div key={r.id} className={`podium-item podium-${r.rank}`}>
               {r.rank === 1 && <span className="podium-crown">👑</span>}
               <Avatar name={r.name} size={r.rank === 1 ? 'xl' : 'lg'} />
-              <span className="pname" style={r.id === data.me ? { color: 'var(--primary-text)' } : undefined}>{r.id === data.me ? 'Siz' : r.name}</span>
+              <span className="pname" style={r.id === data.me ? { color: 'var(--primary-text)' } : undefined}>{r.id === data.me && !child ? 'Siz' : r.name}</span>
               <Coin value={r.coins} />
               <div className="podium-base">{r.rank}</div>
             </div>
@@ -148,7 +178,7 @@ export function StudentRating() {
             <div key={r.id} className={`row ${r.id === data.me ? 'me-row' : ''}`} style={{ padding: '12px 20px', borderBottom: '1px solid var(--border)', gap: 12 }}>
               <span className={`rank-num ${r.rank <= 3 ? `r${r.rank}` : ''}`}>{r.rank}</span>
               <Avatar name={r.name} size="sm" />
-              <span className="pname" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}{r.id === data.me && ' (siz)'}</span>
+              <span className="pname" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}{r.id === data.me && !child && ' (siz)'}</span>
               <div className="bar-track hide-sm" style={{ width: 160 }}><div className="bar-fill" style={{ width: `${(r.coins / max) * 100}%` }} /></div>
               <span style={{ minWidth: 56, textAlign: 'right' }}><Coin value={r.coins} /></span>
             </div>
@@ -240,7 +270,8 @@ export function StudentRewards() {
 
 /* ───────────── Imtihon natijalari ───────────── */
 export function StudentResults() {
-  const { data } = useFetch(() => api.get('/student/exams'), []);
+  const { base } = useCabinet();
+  const { data } = useFetch(() => api.get(`${base}/exams`), [base]);
   if (!data) return <Skeleton h={300} />;
   const done = data.filter((e) => e.score != null);
   const avg = done.length ? Math.round(done.reduce((a, e) => a + e.percent, 0) / done.length) : null;

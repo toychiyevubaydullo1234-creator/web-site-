@@ -2,11 +2,12 @@ import { cloneElement, useCallback, useEffect, useId, useRef, useState } from 'r
 import { X, AlertTriangle, ArrowLeft } from 'lucide-react';
 
 /* ───────────── Helpers ───────────── */
+// Kalitlar bazada saqlangan, ranglari styles.css dagi --gc-* bilan bir xil
 export const GROUP_COLORS = {
-  indigo: '#6366f1', violet: '#8b5cf6', pink: '#ec4899', rose: '#f43f5e',
-  amber: '#f59e0b', emerald: '#10b981', teal: '#14b8a6', sky: '#0ea5e9',
+  indigo: '#174b9b', violet: '#4a6bd0', pink: '#2e8ee0', rose: '#6685b8',
+  amber: '#2f7f9e', emerald: '#12808a', teal: '#0b93b8', sky: '#0ea5e9',
 };
-const AVATAR_COLORS = ['#6366f1', '#ec4899', '#14b8a6', '#f59e0b', '#8b5cf6', '#0ea5e9', '#10b981', '#f43f5e'];
+const AVATAR_COLORS = ['#0e3777', '#1d5bb5', '#0b6fa8', '#3f5fb8', '#0f7285', '#2f6fd0', '#46638f', '#0a7cc4'];
 
 export const initials = (name = '') =>
   name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('');
@@ -75,6 +76,25 @@ export function Coin({ value, size }) {
   );
 }
 
+/*
+ * Ikki marta bosish. Birinchi bosish oynani ochadi yoki undagi qadamni almashtiradi, ikkinchisi esa o'sha joyda
+ * endi paydo bo'lgan boshqa tugmaga tushadi: «Bekor qilish» oynani darrov yopadi, «O'chirish» tasdiqlab yuboradi.
+ * Shuning uchun o'sha nuqtadagi tez keyingi bosish boshqa tugmaga tushsa, hisobga olinmaydi.
+ */
+let lastClick = null;
+const controlOf = (el) => el.closest('label') || el.labels?.[0] || el.closest('button, a') || el;
+
+window.addEventListener('click', (e) => {
+  if (!e.detail) return; // klaviatura yoki kod orqali
+  const click = { x: e.clientX, y: e.clientY, at: e.timeStamp, control: controlOf(e.target) };
+  const again = lastClick && click.at - lastClick.at < 500 && Math.hypot(click.x - lastClick.x, click.y - lastClick.y) < 24;
+  if (again && click.control !== lastClick.control && e.target.closest('.overlay, .drawer, .drawer-overlay')) {
+    e.stopPropagation();
+    e.preventDefault();
+    lastClick.at = click.at;
+  } else lastClick = click;
+}, true);
+
 const sheets = []; // ochiq oynalar: Escape eng ustidagisini yopadi
 
 function lockScroll(on) {
@@ -98,6 +118,7 @@ export function Sheet({ open, onClose, label, wide, dismissible = true, children
   const drag = useRef(null);
   const pressed = useRef(false);
   const latest = useRef(null);
+  const openedAt = useRef(0);
   const id = useRef({}).current;
   const [mounted, setMounted] = useState(open);
 
@@ -116,6 +137,7 @@ export function Sheet({ open, onClose, label, wide, dismissible = true, children
   useEffect(() => {
     if (!open) return undefined;
     if (sheets.push(id) === 1) lockScroll(true);
+    openedAt.current = performance.now();
     Object.assign(box.current.style, { transform: '', transition: '' }); // surib yopilgan oyna qayta ochilsa
     if (!box.current.contains(document.activeElement)) box.current.focus({ preventScroll: true });
     const onKey = (e) => {
@@ -139,9 +161,14 @@ export function Sheet({ open, onClose, label, wide, dismissible = true, children
 
   if (!mounted) return null;
 
+  const pressOutside = (e) => {
+    pressed.current = e.target === e.currentTarget;
+    if (pressed.current) e.preventDefault(); // fokus oynada qoladi, ikki marta bosganda matn belgilanmaydi
+  };
   const clickOutside = (e) => {
     if (!pressed.current || e.target !== e.currentTarget) return;
-    if (dismissible) onClose?.();
+    // Endi ochilgan oyna yopilmaydi: odam chetini emas, ochgan tugmasini qayta bosyapti
+    if (dismissible && e.timeStamp - openedAt.current > 1000) onClose?.();
     else box.current.animate?.([{ transform: 'scale(1.015)' }, { transform: 'none' }], 180);
   };
   const dragStart = (e) => {
@@ -176,7 +203,7 @@ export function Sheet({ open, onClose, label, wide, dismissible = true, children
   };
 
   return (
-    <div className={`overlay ${open ? '' : 'closing'}`} onMouseDown={(e) => { pressed.current = e.target === e.currentTarget; }} onClick={clickOutside}>
+    <div className={`overlay ${open ? '' : 'closing'}`} onMouseDown={pressOutside} onClick={clickOutside}>
       <div
         ref={box} className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}
         onKeyDown={keepFocus} onPointerDown={dragStart} onPointerMove={dragMove} onPointerUp={dragEnd} onPointerCancel={dragEnd}

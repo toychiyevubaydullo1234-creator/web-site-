@@ -2,6 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { data, save, uid, makeLogin, makePassword } from './db.js';
 import { requireAdmin, signToken, tooManyAttempts, registerFail, clearFails } from './auth.js';
+import { childrenOf } from './services.js';
 
 /*
  * Hisoblar: login va parolni faqat administrator qo'yadi va almashtiradi.
@@ -10,8 +11,8 @@ import { requireAdmin, signToken, tooManyAttempts, registerFail, clearFails } fr
  * yaratilgan yoki almashtirilgan paytdagi javobda bir marta qaytadi.
  */
 
-const ROLES = ['admin', 'teacher', 'student'];
-const MIN_PASSWORD = { admin: 6, teacher: 6, student: 4 };
+const ROLES = ['admin', 'teacher', 'parent', 'student'];
+const MIN_PASSWORD = { admin: 6, teacher: 6, parent: 6, student: 4 };
 const LOGIN_RE = /^[a-z0-9_.]{3,40}$/;
 
 const isActive = (x) => x.active !== false;
@@ -75,14 +76,26 @@ function validName(raw) {
   return name;
 }
 
-async function createStaff(role, body) {
+/** Ota-onaga biriktiriladigan o'quvchilar: kamida bittasi bo'lishi shart, aks holda panel bo'sh turadi */
+function validChildren(raw) {
+  const ids = [...new Set(Array.isArray(raw) ? raw.map(String) : [])]
+    .filter((id) => data.students.some((s) => s.id === id && isActive(s)));
+  if (!ids.length) throw new UserError('Farzandini tanlang');
+  if (ids.length > 20) throw new UserError("Bitta hisobga 20 tagacha farzand biriktiriladi");
+  return ids;
+}
+
+/** Administrator, o'qituvchi va ota-ona hisobi (data.users). O'quvchilar alohida: createStudent */
+async function createUser(role, body) {
   const name = validName(body.name);
+  const childIds = role === 'parent' ? validChildren(body.childIds) : null;
   const username = body.login ? validLogin(body.login) : makeLogin(name);
   const password = body.password ? validPassword(body.password, role) : makePassword(role);
   const record = {
     id: uid(), role, name, username,
     phone: clean(body.phone, 30),
     ...(role === 'teacher' && { subject: clean(body.subject, 60) }),
+    ...(childIds && { childIds }),
     createdAt: new Date().toISOString(),
   };
   await setPassword(record, password);
@@ -115,11 +128,22 @@ export async function createStudent(body, { credentials }) {
 
 /* ───────────────────────── Ko'rinish ───────────────────────── */
 
-function staffView(u, meId) {
+const groupNameOf = (s) => data.groups.find((x) => x.id === s.groupId && isActive(x))?.name || '';
+
+function userView(u, meId) {
   const view = {
     id: u.id, role: u.role, name: u.name, login: u.username, phone: u.phone || '',
     hasPassword: !!u.passwordHash, createdAt: u.createdAt, self: u.id === meId,
   };
+  if (u.role === 'parent') {
+    const kids = childrenOf(u);
+    return {
+      ...view,
+      childIds: kids.map((s) => s.id),
+      children: kids.map((s) => ({ id: s.id, name: s.name, groupName: groupNameOf(s) })),
+      inBot: kids.some((s) => (s.parents || []).some((p) => p.accountId === u.id)),
+    };
+  }
   if (u.role !== 'teacher') return view;
   const groupIds = new Set(data.groups.filter((g) => g.teacherId === u.id && isActive(g)).map((g) => g.id));
   return {
@@ -136,10 +160,11 @@ function studentView(s) {
     id: s.id, role: 'student', name: s.name, login: s.login, phone: s.phone || '',
     hasPassword: !!s.passwordHash, createdAt: s.createdAt, self: false,
     groupId: g?.id || null, groupName: g?.name || '', parentCount: (s.parents || []).length,
+    parentName: s.parentName || '', parentPhone: s.parentPhone || '',
   };
 }
 
-const viewOf = (role, record, meId) => (role === 'student' ? studentView(record) : staffView(record, meId));
+const viewOf = (role, record, meId) => (role === 'student' ? studentView(record) : userView(record, meId));
 
 function findAccount(id) {
   const user = data.users.find((u) => u.id === id && isActive(u));
@@ -152,6 +177,25 @@ function findAccount(id) {
 /** Login va parol berilmagan o'quvchilar soni (bosh sahifadagi eslatma uchun) */
 export const studentsWithoutPassword = () => data.students.filter((s) => isActive(s) && !s.passwordHash).length;
 
+/**
+ * Telegram botga ota-ona logini bilan kirgan odam faqat shu hisobdagi farzandlar haqida xabar oladi.
+ * Farzandlar ro'yxati o'zgarsa yoki hisob o'chirilsa, bot ulanishi ham moslanadi.
+ */
+function syncBotLinks(parent, childIds) {
+  const mine = (p) => p.accountId === parent.id;
+  const chats = new Map(data.students.flatMap((s) => (s.parents || []).filter(mine)).map((p) => [p.chatId, p]));
+  if (!chats.size) return;
+  for (const s of data.students) {
+    if (!childIds.includes(s.id)) {
+      if (s.parents?.some(mine)) s.parents = s.parents.filter((p) => !mine(p));
+      continue;
+    }
+    for (const p of chats.values()) {
+      if (!(s.parents || []).some((x) => x.chatId === p.chatId)) s.parents = [...(s.parents || []), { ...p, linkedAt: new Date().toISOString() }];
+    }
+  }
+}
+
 /* ───────────────────────── Marshrutlar (faqat admin) ───────────────────────── */
 
 const r = Router();
@@ -160,7 +204,7 @@ r.use(requireAdmin);
 r.get('/', (req, res) => {
   const byName = (a, b) => a.name.localeCompare(b.name);
   res.json([
-    ...data.users.filter(isActive).map((u) => staffView(u, req.user.id)).sort(byName),
+    ...data.users.filter(isActive).map((u) => userView(u, req.user.id)).sort(byName),
     ...data.students.filter(isActive).map(studentView).sort(byName),
   ]);
 });
@@ -170,18 +214,24 @@ r.post('/', wrap(async (req, res) => {
   if (!ROLES.includes(role)) throw new UserError('Hisob turini tanlang');
   const { record, password } = role === 'student'
     ? await createStudent(req.body, { credentials: true })
-    : await createStaff(role, req.body);
+    : await createUser(role, req.body);
   save();
   const account = viewOf(role, record, req.user.id);
   res.status(201).json({ account, credentials: { login: account.login, password } });
 }));
 
-/** Xodim ma'lumotlari. O'quvchi ma'lumotlari /students/:id orqali o'zgaradi */
+/** Xodim yoki ota-ona ma'lumotlari. O'quvchi ma'lumotlari /students/:id orqali o'zgaradi */
 r.put('/:id', (req, res) => {
   const { role, record } = findAccount(req.params.id);
   if (role === 'student') throw new UserError("O'quvchi ma'lumotlari uning kartasida tahrirlanadi");
   const { name, phone, subject } = req.body;
+  // Avval hammasi tekshiriladi, keyin o'zgartiriladi
+  const childIds = role === 'parent' && req.body.childIds !== undefined ? validChildren(req.body.childIds) : null;
   if (name !== undefined) record.name = validName(name);
+  if (childIds) {
+    record.childIds = childIds;
+    syncBotLinks(record, childIds);
+  }
   if (phone !== undefined) record.phone = clean(phone, 30);
   if (subject !== undefined && role === 'teacher') record.subject = clean(subject, 60);
   save();
@@ -219,6 +269,7 @@ r.delete('/:id', (req, res) => {
   } else {
     record.username = `${record.username}#deleted-${Date.now()}`;
     data.groups.forEach((g) => { if (g.teacherId === record.id) g.teacherId = null; });
+    if (role === 'parent') syncBotLinks(record, []);
   }
   save();
   res.json({ ok: true });

@@ -64,6 +64,16 @@ export function visibleGroups(user) {
   return user.role === 'admin' ? active : active.filter((g) => g.teacherId === user.id);
 }
 
+/* ───────────── Ota-ona hisobi ───────────── */
+
+/** Ota-ona hisobiga ulangan farzandlar (biriktirilgan tartibda) */
+export const childrenOf = (user) =>
+  (user.childIds || []).map((id) => data.students.find((s) => s.id === id && s.active !== false)).filter(Boolean);
+
+/** O'quvchining ota-ona hisoblari (onasi va otasida alohida bo'lishi mumkin) */
+export const parentsOf = (student) =>
+  data.users.filter((u) => u.role === 'parent' && u.active !== false && (u.childIds || []).includes(student.id));
+
 /* ───────────── Imtihonlar ───────────── */
 
 export const groupExams = (groupId) =>

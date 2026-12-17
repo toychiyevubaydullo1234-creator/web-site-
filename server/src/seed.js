@@ -44,6 +44,7 @@ export function seed() {
     ['Islom Raximov', 'Dilfuza Raximova'], ['Kamola Abdullayeva', 'Sherzod Abdullayev'],
     ['Temur Sobirov', 'Lola Sobirova'], ['Gulshan Hamidova', 'Farrux Hamidov'],
     ['Abdulloh Karimov', 'Mohira Karimova'], ['Zilola Jo\'rayeva', 'Baxtiyor Jo\'rayev'],
+    ['Amir Toshmatov', 'Malika Toshmatova'],
   ];
   const reasons = ['Uy vazifasi a\'lo', 'Darsda faol', 'Testdan 100%', 'Yordam berdi', 'Kechikdi', 'Uy vazifasi yo\'q'];
 
@@ -87,6 +88,13 @@ export function seed() {
     if (s.coins < 0) s.coins = 0;
   });
 
+  // Ikki farzandli ota-ona: panelda ular orasida almashish ko'rinadi
+  const kids = data.students.filter((s) => s.parentName === 'Malika Toshmatova');
+  data.users.push({
+    id: uid(), role: 'parent', name: 'Malika Toshmatova', username: 'malika.t',
+    phone: kids[0].parentPhone, childIds: kids.map((s) => s.id), passwordHash: demoHash, createdAt: now,
+  });
+
   // Imtihonlar
   groups.forEach((g, gi) => {
     const studs = data.students.filter((s) => s.groupId === g.id);
@@ -106,6 +114,6 @@ export function seed() {
     { id: uid(), emoji: '🎓', title: "Bepul qo'shimcha dars", description: "O'qituvchi bilan 1 soatlik individual dars", type: 'privilege', cost: 25, stock: null, createdAt: now },
   );
 
-  console.log("🌱 Namunaviy ma'lumotlar qo'shildi (o'qituvchi: teacher / teacher123, o'quvchilar paroli: 123456)");
+  console.log("🌱 Namunaviy ma'lumotlar qo'shildi (o'qituvchi: teacher / teacher123, ota-ona: malika.t / 123456, o'quvchilar paroli: 123456)");
   save();
 }

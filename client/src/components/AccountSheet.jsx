@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
-import { AtSign, ChevronRight, IdCard, KeyRound, LogOut, Pencil, Phone, ShieldAlert, Trash2 } from 'lucide-react';
+import { AtSign, ChevronRight, GraduationCap, IdCard, KeyRound, LogOut, Pencil, Phone, ShieldAlert, Trash2, UsersRound } from 'lucide-react';
 import { api, setToken } from '../api';
 import { useAuth, useToast } from '../context';
 import { ROLES, contextOf, isTouch, loginProblem, makePassword, passwordProblem, suggestLogin } from '../accounts';
 import { Avatar, Field, Sheet, SheetHead, useFetch } from './ui';
+import ChildPicker from './ChildPicker';
 import { AccessPanel, ChangeCredentials, Issued, LoginField, PasswordField } from './Credentials';
 
 /* ───────────── Yangi hisob ───────────── */
 
-const SWITCH = ['student', 'teacher', 'admin'];
+const SWITCH = ['student', 'parent', 'teacher', 'admin'];
 
 function RoleSwitch({ role, onChange }) {
   return (
@@ -28,10 +29,12 @@ function RoleSwitch({ role, onChange }) {
   );
 }
 
-function CreateForm({ start, taken, onDirty, onClose, onCreated }) {
+function CreateForm({ start, students, taken, onDirty, onClose, onCreated }) {
   const groups = useFetch(() => api.get('/groups'), []);
   const [f, setF] = useState(() => ({
-    role: start.role, name: '', groupId: start.groupId || '', subject: '', phone: '',
+    role: start.role, groupId: start.groupId || '', subject: '',
+    childIds: start.child ? [start.child] : [],
+    name: null, phone: null, // null: hali yozilmagan, ota-onaniki farzandining kartasidan olinadi
     login: null, // null: ismdan avtomatik yasaladi
     password: makePassword(start.role), ownPassword: false,
   }));
@@ -41,17 +44,23 @@ function CreateForm({ start, taken, onDirty, onClose, onCreated }) {
 
   const set = (patch) => setF((x) => ({ ...x, ...patch }));
   const { role } = f;
-  const login = f.login ?? suggestLogin(f.name, taken);
+  const kids = role === 'parent' ? students.filter((s) => f.childIds.includes(s.id)) : [];
+  const card = kids.find((s) => s.id === f.childIds[0]);
+  const name = f.name ?? (card?.parentName || '');
+  const phone = f.phone ?? (card?.parentPhone || '');
+  const login = f.login ?? suggestLogin(name, taken);
   const groupId = f.groupId || (groups.data?.length === 1 ? groups.data[0].id : '');
-  const named = !!f.name.trim();
+  const named = !!name.trim();
   const problems = {
+    childIds: role === 'parent' && !kids.length && 'Farzandini tanlang',
     name: !named && 'Ism familiyani yozing',
     groupId: role === 'student' && !groupId && 'Guruhni tanlang',
     login: (named || f.login) && loginProblem(login, taken),
     password: passwordProblem(f.password, role),
   };
 
-  useEffect(() => { onDirty(named); return () => onDirty(false); }, [named, onDirty]);
+  const typed = !!f.name?.trim();
+  useEffect(() => { onDirty(typed); return () => onDirty(false); }, [typed, onDirty]);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -63,8 +72,9 @@ function CreateForm({ start, taken, onDirty, onClose, onCreated }) {
     setBusy(true);
     try {
       onCreated(await api.post('/accounts', {
-        role, name: f.name, phone: f.phone, login, password: f.password,
+        role, name, phone, login, password: f.password,
         ...(role === 'student' && { groupId }),
+        ...(role === 'parent' && { childIds: f.childIds }),
         ...(role === 'teacher' && { subject: f.subject }),
       }));
     } catch (err) { setError(err.message); setBusy(false); }
@@ -75,9 +85,10 @@ function CreateForm({ start, taken, onDirty, onClose, onCreated }) {
       <SheetHead title="Yangi hisob" onClose={onClose} />
       <div className="modal-body fields two">
         <RoleSwitch role={role} onChange={(r) => set({ role: r, ...(!f.ownPassword && { password: makePassword(r) }) })} />
-        <Field label="Ism familiya" className="full" error={tried && problems.name}>
-          <input name="name" className="input" value={f.name} onChange={(e) => set({ name: e.target.value })}
-            placeholder="Ali Valiyev" maxLength={120} autoCapitalize="words" autoComplete="off" autoFocus={!isTouch} />
+        {role === 'parent' && <ChildPicker students={students} value={f.childIds} onChange={(childIds) => set({ childIds })} error={tried && problems.childIds} />}
+        <Field label={role === 'parent' ? 'Ota-onaning ism familiyasi' : 'Ism familiya'} className={role === 'parent' ? '' : 'full'} error={tried && problems.name}>
+          <input name="name" className="input" value={name} onChange={(e) => set({ name: e.target.value })}
+            placeholder={role === 'parent' ? 'Vali Valiyev' : 'Ali Valiyev'} maxLength={120} autoCapitalize="words" autoComplete="off" autoFocus={!isTouch && role !== 'parent'} />
         </Field>
         {role === 'student' && (groups.data?.length === 0 ? (
           <p className="sheet-note warn full"><ShieldAlert size={18} /><span>O'quvchi guruhga qo'shiladi, hali guruh yo'q. <Link to="/groups" className="link">Avval guruh oching</Link></span></p>
@@ -95,7 +106,7 @@ function CreateForm({ start, taken, onDirty, onClose, onCreated }) {
           </Field>
         )}
         <Field label="Telefon (ixtiyoriy)" className={role === 'admin' ? 'full' : ''}>
-          <input name="phone" className="input" type="tel" value={f.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+998 90 123 45 67" maxLength={30} autoComplete="off" />
+          <input name="phone" className="input" type="tel" value={phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+998 90 123 45 67" maxLength={30} autoComplete="off" />
         </Field>
 
         <h3 className="fields-title full">Kirish ma'lumotlari</h3>
@@ -117,11 +128,15 @@ function CreateForm({ start, taken, onDirty, onClose, onCreated }) {
 
 /* ───────────── Mavjud hisob ───────────── */
 
-function AccountView({ account: a, go, onClose }) {
+function AccountView({ account: a, parents, open, onClose }) {
   const nav = useNavigate();
   const { askLogout } = useOutletContext();
-  const context = a.role !== 'admin' && contextOf(a);
+  const context = ['teacher', 'student'].includes(a.role) && contextOf(a);
+  const go = (step) => open({ id: a.id, do: step });
   const items = [
+    ...(a.children || []).map((c) => ({ icon: GraduationCap, label: c.name, note: c.groupName, onClick: () => open({ id: c.id }) })),
+    ...parents.map((p) => ({ icon: UsersRound, label: p.name, note: 'Ota-onasi', onClick: () => open({ id: p.id }) })),
+    a.role === 'student' && !parents.length && { icon: UsersRound, label: 'Ota-onasiga hisob ochish', onClick: () => open({ new: 'parent', child: a.id }) },
     { icon: KeyRound, label: a.self ? 'Parolni almashtirish' : a.hasPassword ? 'Yangi parol berish' : 'Parol berish', onClick: () => go('password') },
     { icon: AtSign, label: 'Loginni almashtirish', onClick: () => go('login') },
     a.role === 'student'
@@ -140,13 +155,14 @@ function AccountView({ account: a, go, onClose }) {
       />
       <div className="modal-body">
         <AccessPanel login={a.login} hasPassword={a.hasPassword} />
+        {a.children?.length === 0 && <p className="sheet-note warn"><ShieldAlert size={18} /><span>Farzandi biriktirilmagan, paneli bo'sh turibdi. «Ma'lumotlarni tahrirlash» orqali biriktiring.</span></p>}
         {a.hasPassword && !a.self && <p className="sheet-note">Parol shifrlangan, uni hech kim ko'ra olmaydi. Unutilsa, yangisini bering.</p>}
         <div className="menu">
-          {items.map(({ icon: Icon, label, danger, ...act }) => {
+          {items.map(({ icon: Icon, label, note, danger, ...act }, i) => {
             const Tag = act.href ? 'a' : 'button';
             return (
-              <Tag key={label} {...(!act.href && { type: 'button' })} {...act} className={danger ? 'danger' : ''}>
-                <Icon size={20} /><span>{label}</span>{!danger && <ChevronRight size={18} />}
+              <Tag key={i} {...(!act.href && { type: 'button' })} {...act} className={danger ? 'danger' : ''}>
+                <Icon size={20} /><span>{label}{note && <small>{note}</small>}</span>{!danger && <ChevronRight size={18} />}
               </Tag>
             );
           })}
@@ -156,13 +172,15 @@ function AccountView({ account: a, go, onClose }) {
   );
 }
 
-function EditForm({ account, onBack, onClose, onSaved }) {
-  const [f, setF] = useState({ name: account.name, subject: account.subject || '', phone: account.phone });
+function EditForm({ account, students, onBack, onClose, onSaved }) {
+  const isParent = account.role === 'parent';
+  const [f, setF] = useState({ name: account.name, subject: account.subject || '', phone: account.phone, ...(isParent && { childIds: account.childIds }) });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const submit = async (e) => {
     e.preventDefault();
+    if (isParent && !f.childIds.length) return e.currentTarget.elements.childIds.focus();
     if (!f.name.trim()) return e.currentTarget.elements.name.focus();
     setBusy(true);
     setError('');
@@ -173,6 +191,7 @@ function EditForm({ account, onBack, onClose, onSaved }) {
     <form onSubmit={submit} noValidate>
       <SheetHead title="Ma'lumotlarni tahrirlash" subtitle={ROLES[account.role].label} onBack={onBack} onClose={onClose} />
       <div className="modal-body fields">
+        {isParent && <ChildPicker students={students} value={f.childIds} onChange={(childIds) => setF((x) => ({ ...x, childIds }))} error={!f.childIds.length && 'Farzandini tanlang'} />}
         <Field label="Ism familiya" error={!f.name.trim() && 'Ism familiyani yozing'}>
           <input name="name" className="input" value={f.name} onChange={set('name')} maxLength={120} autoCapitalize="words" autoComplete="off" autoFocus={!isTouch} />
         </Field>
@@ -206,7 +225,9 @@ function DeleteStep({ account: a, onBack, onClose, onDeleted }) {
           <b>{a.name}</b>{' '}
           {a.role === 'student'
             ? "ro'yxatdan o'chadi, kabinetga kira olmaydi va ota-onasiga xabar bormaydi."
-            : "endi tizimga kira olmaydi."}
+            : a.role === 'parent'
+              ? "panelga kira olmaydi, Telegram botdan ham uziladi. Farzandining ma'lumotlari o'chmaydi."
+              : "endi tizimga kira olmaydi."}
           {a.groupCount > 0 && ` ${a.groupCount} ta guruhi o'chmaydi, lekin o'qituvchisiz qoladi. Keyin boshqa o'qituvchi biriktirasiz.`}
         </p>
       </div>
@@ -228,6 +249,8 @@ export default function AccountSheet({ sheet, accounts, onSaved, onDeleted }) {
   const [again, setAgain] = useState(null); // ketma-ket qo'shishda hisob turi va guruh saqlanadi
   const [dirty, setDirty] = useState(false);
   const taken = useMemo(() => accounts && new Set(accounts.map((a) => a.login)), [accounts]);
+  const students = useMemo(() => (accounts || []).filter((a) => a.role === 'student'), [accounts]);
+  const parentsOf = (id) => (accounts || []).filter((a) => a.role === 'parent' && a.childIds.includes(id));
 
   const account = sheet.id && accounts?.find((a) => a.id === sheet.id);
   const open = !!sheet.create || !!account;
@@ -245,22 +268,23 @@ export default function AccountSheet({ sheet, accounts, onSaved, onDeleted }) {
   if (done) {
     content = (
       <Issued title={done.title} account={done.account} credentials={done.credentials} onClose={sheet.close}
+        onParent={sheet.create === 'student' && done.account.role === 'student' && (() => sheet.open({ new: 'parent', child: done.account.id }))}
         onMore={sheet.create && (() => { setAgain({ key: sheet.key, role: done.account.role, groupId: done.account.groupId }); setIssued(null); })} />
     );
   } else if (sheet.create) {
     content = (
-      <CreateForm start={again?.key === sheet.key ? again : { role: sheet.create }} taken={taken} onDirty={setDirty} onClose={sheet.close}
+      <CreateForm key={sheet.key} start={again?.key === sheet.key ? again : { role: sheet.create, child: sheet.child }} students={students} taken={taken} onDirty={setDirty} onClose={sheet.close}
         onCreated={(res) => issue({ ...res, title: 'Hisob tayyor' })} />
     );
   } else if (account) {
     if (sheet.step === 'login' || sheet.step === 'password') {
       content = <ChangeCredentials key={sheet.step} what={sheet.step} account={account} taken={taken} onSaved={issue} {...nav} />;
     } else if (sheet.step === 'edit' && account.role !== 'student') {
-      content = <EditForm account={account} onSaved={(res) => { save(res); toast.success("Ma'lumotlar saqlandi"); sheet.back(); }} {...nav} />;
+      content = <EditForm account={account} students={students} onSaved={(res) => { save(res); toast.success("Ma'lumotlar saqlandi"); sheet.back(); }} {...nav} />;
     } else if (sheet.step === 'delete' && !account.self) {
       content = <DeleteStep account={account} onDeleted={(a) => { sheet.close(); onDeleted(a.id); toast.success("Hisob o'chirildi"); }} {...nav} />;
     } else {
-      content = <AccountView account={account} go={(step) => sheet.open({ id: account.id, do: step })} onClose={sheet.close} />;
+      content = <AccountView account={account} parents={parentsOf(account.id)} open={sheet.open} onClose={sheet.close} />;
     }
   }
 

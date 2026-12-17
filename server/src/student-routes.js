@@ -1,58 +1,17 @@
 import { Router } from 'express';
-import { data, save, uid, today, isoDaysAgo } from './db.js';
+import { data, save, uid } from './db.js';
 import { requireStudent } from './auth.js';
-import {
-  leaderboard, rankOf, attendanceStats, avgActivity, studentExamResults, periodStats,
-  activeRewards, availableCoins, pendingCost, studentProfile,
-} from './services.js';
+import { studentExamResults, activeRewards, availableCoins } from './services.js';
+import { groupRating, overview } from './cabinet.js';
 import * as tg from './telegram.js';
 
 /** O'quvchi kabineti: faqat o'z ma'lumotlarini ko'radi */
 const r = Router();
 r.use(requireStudent);
 
-r.get('/overview', (req, res) => {
-  const s = req.student;
-  const lb = leaderboard(s.groupId);
-  const idx = lb.findIndex((x) => x.id === s.id);
-  const rewards = activeRewards();
-  const avail = availableCoins(s);
-  const nextReward = rewards.find((x) => x.cost > avail && x.stock !== 0) || null;
-  const month = periodStats(s.id, today().slice(0, 8) + '01', today());
-  const week = periodStats(s.id, isoDaysAgo(6), today());
+r.get('/overview', (req, res) => res.json(overview(req.student)));
 
-  res.json({
-    profile: studentProfile(s),
-    coins: s.coins || 0,
-    availableCoins: avail,
-    pendingCoins: pendingCost(s.id),
-    ...rankOf(s),
-    toNextRank: idx > 0 ? lb[idx - 1].coins - (s.coins || 0) + 1 : 0,
-    attendance: attendanceStats(s.id, 30),
-    activityAvg: avgActivity(s.id, 30),
-    month: { present: month.present, excused: month.excused, absent: month.absent, rate: month.rate, coinsEarned: month.coinsEarned, activityAvg: month.activityAvg },
-    weekCoins: week.coinsEarned + week.coinsLost,
-    recentAttendance: data.attendance
-      .filter((a) => a.studentId === s.id)
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .slice(0, 14)
-      .map((a) => ({ date: a.date, status: a.status, score: data.activity.find((x) => x.studentId === s.id && x.date === a.date)?.score || null })),
-    coinHistory: data.coinTx.filter((t) => t.studentId === s.id).slice(-25).reverse()
-      .map(({ id, amount, reason, createdAt }) => ({ id, amount, reason, createdAt })),
-    nextReward,
-    exams: studentExamResults(s).slice(0, 5),
-  });
-});
-
-r.get('/leaderboard', (req, res) => {
-  const s = req.student;
-  const g = data.groups.find((x) => x.id === s.groupId);
-  res.json({
-    groupName: g?.name,
-    me: s.id,
-    rows: leaderboard(s.groupId).map((row) => ({ ...row, attendanceRate: attendanceStats(row.id, 30).rate })),
-  });
-});
+r.get('/leaderboard', (req, res) => res.json(groupRating(req.student)));
 
 r.get('/exams', (req, res) => res.json(studentExamResults(req.student)));
 

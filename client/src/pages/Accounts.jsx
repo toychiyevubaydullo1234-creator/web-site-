@@ -9,6 +9,7 @@ const FILTERS = [
   ['all', 'Hammasi'],
   ['nopass', 'Parolsiz'],
   ['student', "O'quvchilar"],
+  ['parent', 'Ota-onalar'],
   ['teacher', "O'qituvchilar"],
   ['admin', 'Adminlar'],
 ];
@@ -26,13 +27,26 @@ function Row({ account: a, onClick, badge }) {
   );
 }
 
-export default function Accounts() {
+/** Ota-onasiga hali hisob ochilmagan o'quvchi: bosilsa, ismi va telefoni tayyor turgan forma ochiladi */
+function WaitingRow({ student: s, onClick }) {
+  return (
+    <button type="button" className="acc-row" onClick={onClick}>
+      <Avatar name={s.name} />
+      <span className="acc-name"><b>{s.name}</b></span>
+      <span className="acc-sub"><span>{s.groupName || 'Guruhsiz'}</span><span className="hide-sm">{s.parentName}</span></span>
+      <span className="acc-end"><span className="badge primary"><Plus size={14} />Ochish</span></span>
+    </button>
+  );
+}
+
+/** Hisoblar. only: faqat bitta tur, masalan «Ota-onalar» sahifasi */
+export default function Accounts({ only }) {
   const { accounts, error, reload, put, drop } = useAccounts();
   const sheet = useSheet();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState('');
 
-  const filter = FILTERS.some(([k]) => k === params.get('f')) ? params.get('f') : 'all';
+  const filter = only || (FILTERS.some(([k]) => k === params.get('f')) ? params.get('f') : 'all');
   const setFilter = (f) => setParams(f === 'all' ? {} : { f }, { replace: true });
   const add = () => sheet.open({ new: ROLES[filter] ? filter : 'student' });
 
@@ -42,6 +56,15 @@ export default function Accounts() {
     return Object.keys(ROLES)
       .map((role) => [role, found.filter((a) => a.role === role).sort((a, b) => a.name.localeCompare(b.name))])
       .filter(([, list]) => list.length);
+  }, [accounts, filter, q]);
+
+  const waiting = useMemo(() => {
+    if (filter !== 'parent' || !accounts) return [];
+    const served = new Set(accounts.flatMap((a) => a.childIds || []));
+    const key = searchKey(q.trim());
+    return accounts
+      .filter((a) => a.role === 'student' && !served.has(a.id) && searchKey(`${a.name} ${a.parentName}`).includes(key))
+      .sort((a, b) => a.name.localeCompare(b.name));
   }, [accounts, filter, q]);
 
   let body;
@@ -58,7 +81,7 @@ export default function Accounts() {
         ))}
       </div>
     );
-  } else if (!sections.length) {
+  } else if (!sections.length && !waiting.length) {
     const add1 = <button type="button" className="btn btn-primary" onClick={add}><Plus size={17} />Hisob qo'shish</button>;
     body = (
       <div className="card">
@@ -76,14 +99,24 @@ export default function Accounts() {
         </div>
       </section>
     ));
+    if (waiting.length) {
+      body.push(
+        <section key="waiting">
+          <h2 className="acc-group">Ota-onasiga hisob ochilmagan<span>{waiting.length}</span></h2>
+          <div className="card acc-list">
+            {waiting.map((s) => <WaitingRow key={s.id} student={s} onClick={() => sheet.open({ new: 'parent', child: s.id })} />)}
+          </div>
+        </section>,
+      );
+    }
   }
 
   return (
     <div className="acc-page">
       <div className="page-head">
         <div>
-          <h1>Hisoblar</h1>
-          <p>Login va parolni faqat administrator beradi va almashtiradi</p>
+          <h1>{only ? ROLES[only].plural : 'Hisoblar'}</h1>
+          <p>{only === 'parent' ? "Farzandining davomati va natijalarini o'z login va paroli bilan ko'radi" : 'Login va parolni faqat administrator beradi va almashtiradi'}</p>
         </div>
         <button type="button" className="btn btn-primary btn-lg acc-add" onClick={add}><Plus size={18} />Hisob qo'shish</button>
       </div>
@@ -94,7 +127,7 @@ export default function Accounts() {
           <input className="input" type="search" placeholder="Ism yoki login" aria-label="Hisob qidirish" value={q} onChange={(e) => setQ(e.target.value)} />
           {q && <button type="button" className="icon-btn plain sm" onClick={() => setQ('')} aria-label="Qidiruvni tozalash"><X size={17} /></button>}
         </div>
-        <div className="chips">
+        {!only && <div className="chips">
           {FILTERS.map(([k, label]) => {
             const n = (accounts || []).filter((a) => inFilter(a, k)).length;
             if (k === 'nopass' && !n && filter !== k) return null;
@@ -104,7 +137,7 @@ export default function Accounts() {
               </button>
             );
           })}
-        </div>
+        </div>}
       </div>
 
       {body}

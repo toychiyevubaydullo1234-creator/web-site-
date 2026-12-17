@@ -336,11 +336,11 @@ export function makeLogin(name, exceptId = null) {
 }
 
 /**
- * Tayyor parol. O'quvchiniki 6 xonali raqam: ota-ona uni Telegram botga telefondan oson kiritadi.
+ * Tayyor parol. O'quvchi va ota-onaniki 6 xonali raqam: telefondan va Telegram botda oson kiritiladi.
  * Xodimniki uzunroq: k7mq-4xwp (chalkashadigan 0/o, 1/l/i belgilarisiz).
  */
 export function makePassword(role = 'student') {
-  if (role === 'student') return String(crypto.randomInt(100000, 1000000));
+  if (role === 'student' || role === 'parent') return String(crypto.randomInt(100000, 1000000));
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
   const part = () => Array.from({ length: 4 }, () => abc[crypto.randomInt(abc.length)]).join('');
   return `${part()}-${part()}`;

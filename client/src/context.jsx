@@ -4,14 +4,15 @@ import { api, getToken, setToken } from './api';
 
 /* ───────────── Theme ───────────── */
 const ThemeCtx = createContext(null);
+const THEME_KEY = 'panel_theme'; // index.html, offline.html va privacy.html ham shu kalitni o'qiydi
+const BAR_COLOR = { light: '#0e3777', dark: '#0c1b36' }; // telefondagi yuqori panel (--nav) bilan bir xil
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem('theme', theme);
-    // Brauzer / o'rnatilgan ilova panelining rangi mavzuga mos bo'lsin
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0b0d15' : '#f5f6fa');
+    localStorage.setItem(THEME_KEY, theme);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BAR_COLOR[theme]);
   }, [theme]);
   const toggle = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), []);
   return <ThemeCtx.Provider value={{ theme, toggle }}>{children}</ThemeCtx.Provider>;
@@ -55,7 +56,7 @@ export function AuthProvider({ children }) {
   const logout = () => { setToken(null); setUser(null); };
 
   const value = useMemo(
-    () => ({ user, ready, login, logout, refresh, botUsername, setUser, isAdmin: user?.role === 'admin' }),
+    () => ({ user, ready, login, logout, refresh, botUsername, setUser, isAdmin: user?.role === 'admin', isStaff: user?.role === 'admin' || user?.role === 'teacher' }),
     [user, ready, botUsername, refresh],
   );
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;

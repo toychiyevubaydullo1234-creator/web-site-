@@ -85,6 +85,11 @@ export function requireStudent(req, res, next) {
   next();
 }
 
+export function requireParent(req, res, next) {
+  if (req.user?.role !== 'parent') return res.status(403).json({ error: 'Faqat ota-onalar uchun' });
+  next();
+}
+
 export function requireAdmin(req, res, next) {
   if (req.user?.role !== 'admin') return res.status(403).json({ error: 'Faqat admin uchun' });
   next();

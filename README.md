@@ -1,12 +1,13 @@
-# EduPanel — O'quv markaz platformasi
+# Interactive Education: o'quv markaz platformasi
 
-React + Node.js asosidagi o'quv markaz boshqaruv tizimi: admin paneli, o'qituvchi paneli, coin tizimi, rangli davomat va ota-onalarga real vaqtda xabar yuboradigan Telegram bot.
+React + Node.js asosidagi o'quv markaz boshqaruv tizimi: admin, o'qituvchi, ota-ona va o'quvchi panellari, coin tizimi, rangli davomat va ota-onalarga real vaqtda xabar yuboradigan Telegram bot.
 
 ## Imkoniyatlar
 
 **Admin paneli**
 - Bosh sahifa: statistika, haftalik davomat grafigi, top o'quvchilar
-- **Hisoblar**: o'quvchi, o'qituvchi va admin hisobini qo'shish, login va parolni almashtirish, o'chirish; qidiruv va filtrlar
+- **Hisoblar**: o'quvchi, ota-ona, o'qituvchi va admin hisobini qo'shish, login va parolni almashtirish, o'chirish; qidiruv va filtrlar
+- **Ota-onalar**: ota-ona hisoblari va ota-onasiga hali hisob ochilmagan o'quvchilar ro'yxati
 - O'qituvchilar: guruhlari va o'quvchilari soni bilan ro'yxat
 - Guruhlar: yaratish, o'qituvchi biriktirish, rang, jadval, xona
 - O'quvchilar: qidiruv, filtr, saralash
@@ -28,7 +29,13 @@ React + Node.js asosidagi o'quv markaz boshqaruv tizimi: admin paneli, o'qituvch
 - Parol bazada faqat xesh ko'rinishida saqlanadi va faqat berilgan paytda ko'rsatiladi; unutilsa "Yangi parol berish" bosiladi
 - Parol almashganda hisob ochiq turgan qurilmalardan chiqib ketadi. Admin o'z login yoki parolini almashtirsa, hozirgi paroli so'raladi
 - O'qituvchi o'quvchi qo'sha oladi, lekin parol bera olmaydi: bunday o'quvchilar admin bosh sahifasida va "Parolsiz" filtrida ko'rinadi
-- Shu login/parol bilan o'quvchi **saytga** (o'quvchi kabineti), ota-ona esa **Telegram botga** kiradi
+- Ota-ona hisobiga farzandi (yoki bir nechta farzandi) biriktiriladi. Ismi va telefoni o'quvchi kartasidan tayyor olinadi
+
+**Ota-ona paneli** (o'z login va paroli bilan, faqat ko'radi)
+- Bugun darsga keldimi, oxirgi darslar, o'qituvchi bilan bog'lanish
+- Davomat taqvimi: oy bo'yicha, har bir darsdagi faollik, coin va imtihon bilan
+- Imtihon natijalari, coinlar va guruhdagi reyting
+- Bir nechta farzandi bo'lsa, tepadan almashtiradi. Boshqa o'quvchilarning ma'lumoti berilmaydi (reytingda faqat ism va coin)
 
 **O'quvchi kabineti** (mobilga moslashgan)
 - Coinlar, guruhdagi reyting, keyingi o'ringa qancha coin kerakligi
@@ -43,12 +50,12 @@ React + Node.js asosidagi o'quv markaz boshqaruv tizimi: admin paneli, o'qituvch
 **Imtihonlar**: o'qituvchi imtihon yaratadi va ball kiritadi — ota-onaga natija, foiz va o'rni bilan xabar boradi.
 
 **Telegram bot (ota-onalar uchun)**
-- /start → farzandning **logini** → **paroli** (parol yozilgan xabar chatdan avtomatik o'chiriladi; 5 marta xato bo'lsa 10 daqiqa blok)
+- /start → **login** → **parol**: ota-onaning o'z hisobi (hamma farzandi ulanadi) yoki farzandining logini (parol yozilgan xabar chatdan avtomatik o'chiriladi; 5 marta xato bo'lsa 10 daqiqa blok)
 - Menyu: 📅 Bugun · 🗓 Hafta · 📆 Oy · 🥇 Imtihonlar · 📊 Natijalar · 📈 Reyting · 📋 Ma'lumot · 🏆 Leaderboard · 🎁 Sovg'alar · ➕ Farzand qo'shish · 🚪 Chiqish
 - Real vaqtda xabar boradi: davomat, faollik, coin, imtihon natijasi, sovg'a
 - O'qituvchi tez-tez bosganda spam bo'lmasligi uchun xabarlar 5–6 soniya kutib, birlashtirib yuboriladi
 
-**Dizayn**: yorug' va qorong'i rejim, mobilga moslashgan, skeleton yuklash, toast xabarlar.
+**Dizayn**: logotip ranglarida (oq va ko'k), yorug' va qorong'i rejim, mobilga moslashgan.
 
 ## Ishga tushirish
 
@@ -68,7 +75,8 @@ npm run dev
 Demo hisoblar:
 - Admin: `admin` / `admin123`
 - O'qituvchi: `teacher` / `teacher123`
-- O'quvchi (va botda ota-ona): `aziza.t` / `123456` (barcha demo o'quvchilar paroli `123456`)
+- Ota-ona: `malika.t` / `123456` (ikki farzandi bor)
+- O'quvchi: `aziza.t` / `123456` (barcha demo o'quvchilar paroli `123456`)
 
 Birinchi ishga tushishda namunaviy guruhlar va o'quvchilar yaratiladi (`SEED_DEMO=false` qilsangiz yaratilmaydi). Ma'lumotlar `server/data/db.json` faylida saqlanadi; uni o'chirsangiz hammasi boshidan yaratiladi.
 
@@ -76,7 +84,7 @@ Birinchi ishga tushishda namunaviy guruhlar va o'quvchilar yaratiladi (`SEED_DEM
 
 1. Telegramda [@BotFather](https://t.me/BotFather) ga `/newbot` yuboring va bot yarating
 2. Admin panel → **Telegram bot** → tokenni kiriting → "Saqlash va ulash"
-3. **Hisoblar** bo'limidan o'quvchining login va parolini ota-onaga yuboring — ota-ona botda /start bosib kiradi
+3. **Ota-onalar** bo'limida hisob ochib, login va parolini ota-onaga yuboring. U botda /start bosib, shu login va parol bilan kiradi
 
 Tokenni `server/.env` dagi `TELEGRAM_BOT_TOKEN` ga ham yozishingiz mumkin.
 
@@ -125,6 +133,7 @@ Chrome dvigateli, manzil satrisiz. Saytdagi o'zgarishlar ilovaga avtomatik tusha
 | Fayl | Vazifasi |
 |---|---|
 | `client/public/manifest.webmanifest` | Ilova nomi, ranglar, ikonkalar |
+| `client/public/logo.svg` | To'liq logotip (kirish sahifasi). Belgisi `components/Logo.jsx` va `favicon.svg` da |
 | `client/public/icons/` | 192/512 ikonkalar (oddiy, maskable, monochrome) |
 | `client/public/sw.js` | Internet yo'q paytda `offline.html` ni ko'rsatadi; API keshlanmaydi |
 | `client/public/.well-known/assetlinks.json` | Domen tasdig'i: paket `uz.edupanel.oquvmarkaz` va imzo kalitlarining SHA-256 izlari |
@@ -145,6 +154,8 @@ server/src/
   routes.js          REST API (admin va o'qituvchi)
   accounts.js        Hisoblar: login va parolni o'zgartiradigan yagona joy (faqat admin)
   student-routes.js  O'quvchi kabineti API
+  parent-routes.js   Ota-ona paneli API (faqat o'z farzandlari, faqat o'qish)
+  cabinet.js         Bitta o'quvchi haqidagi ma'lumotlar: ikkala panel shu yerdan oladi
   telegram.js        Bot: long polling, login/parol, menyu, xabar navbati
   services.js        Reyting, statistika, imtihonlar, coin balansi
   auth.js            JWT, rollar, urinishlar cheklovi
@@ -153,8 +164,8 @@ server/src/
   seed.js            Boshlang'ich ma'lumotlar
 client/src/
   pages/        Dashboard, Groups, GroupDetail (jurnal), Students, Accounts (hisoblar), Teachers,
-                Rewards, Telegram, Profile, StudentPages (o'quvchi kabineti)
-  components/   Layout, UI kit, formalar, o'quvchi kartasi, imtihonlar, hisob oynasi, kirish kartasi
+                Rewards, Telegram, Profile, StudentPages (o'quvchi kabineti), ParentPages (ota-ona paneli)
+  components/   Layout, Logo, UI kit, formalar, o'quvchi kartasi, imtihonlar, hisob oynasi, kirish kartasi
   accounts.js   Login/parol yasash, nusxalash, hisob oynasining manzildagi holati
   styles.css    Dizayn tizimi (yorug'/qorong'i tokenlar, mobil)
 ```

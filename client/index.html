@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
-    <title>EduPanel — O'quv markaz platformasi</title>
-    <meta name="description" content="O'quv markaz uchun davomat, coinlar, imtihonlar va ota-onalarga Telegram orqali xabarlar — bitta platformada." />
-    <meta name="theme-color" content="#f5f6fa" />
+    <title>Interactive Education</title>
+    <meta name="description" content="Interactive Education o'quv markazi: davomat, coinlar, imtihon natijalari va reyting. O'quvchi, ota-ona va o'qituvchilar uchun." />
+    <meta name="theme-color" content="#0e3777" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -14,10 +14,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <script>
       (function () {
-        var t = localStorage.getItem('theme');
-        if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        document.documentElement.dataset.theme = t;
-        document.querySelector('meta[name="theme-color"]').content = t === 'dark' ? '#0b0d15' : '#f5f6fa';
+        var dark = localStorage.getItem('panel_theme') === 'dark';
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        if (dark) document.querySelector('meta[name="theme-color"]').content = '#0c1b36';
       })();
     </script>
   </head>

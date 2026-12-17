@@ -13,6 +13,7 @@ import Telegram from './pages/Telegram';
 import Profile from './pages/Profile';
 import Rewards from './pages/Rewards';
 import { StudentHome, StudentRating, StudentRewards, StudentResults } from './pages/StudentPages';
+import { ParentAttendance, ParentCabinet, ParentHome } from './pages/ParentPages';
 
 function Protected({ children, admin }) {
   const { user, ready, isAdmin } = useAuth();
@@ -24,7 +25,6 @@ function Protected({ children, admin }) {
 
 export default function App() {
   const { user, ready } = useAuth();
-  const isStudent = user?.role === 'student';
   // Foydalanuvchi aniqlanmaguncha marshrutlarni chizmaymiz: aks holda o'quvchi /rating sahifasini
   // yangilaganda o'quvchi marshrutlari hali yo'q bo'lib, "*" uni bosh sahifaga otib yuboradi.
   if (!ready) return <Loader />;
@@ -32,7 +32,14 @@ export default function App() {
     <Routes>
       <Route path="/login" element={ready && user ? <Navigate to="/" replace /> : <Login />} />
       <Route element={<Protected><Layout /></Protected>}>
-        {isStudent ? (
+        {user?.role === 'parent' ? (
+          <Route element={<ParentCabinet />}>
+            <Route index element={<ParentHome />} />
+            <Route path="attendance" element={<ParentAttendance />} />
+            <Route path="results" element={<StudentResults />} />
+            <Route path="rating" element={<StudentRating />} />
+          </Route>
+        ) : user?.role === 'student' ? (
           <>
             <Route index element={<StudentHome />} />
             <Route path="rating" element={<StudentRating />} />
@@ -45,7 +52,8 @@ export default function App() {
             <Route path="groups" element={<Groups />} />
             <Route path="groups/:id" element={<GroupDetail />} />
             <Route path="students" element={<Students />} />
-            <Route path="accounts" element={<Protected admin><Accounts /></Protected>} />
+            <Route path="accounts" element={<Protected admin><Accounts key="all" /></Protected>} />
+            <Route path="parents" element={<Protected admin><Accounts key="parents" only="parent" /></Protected>} />
             <Route path="rewards" element={<Protected admin><Rewards /></Protected>} />
             <Route path="teachers" element={<Protected admin><Teachers /></Protected>} />
             <Route path="telegram" element={<Protected admin><Telegram /></Protected>} />

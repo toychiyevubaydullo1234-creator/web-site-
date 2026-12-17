@@ -1,18 +1,26 @@
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { GraduationCap, ShieldCheck, UserSquare2 } from 'lucide-react';
+import { GraduationCap, ShieldCheck, UserSquare2, UsersRound } from 'lucide-react';
 import { api } from './api';
+import { BRAND } from './components/Logo';
 import { useFetch } from './components/ui';
 
 /** Hisob turlari (ro'yxatdagi tartibda). minPassword server/src/accounts.js bilan bir xil */
 export const ROLES = {
   admin: { label: 'Administrator', plural: 'Administratorlar', short: 'Admin', icon: ShieldCheck, minPassword: 6 },
   teacher: { label: "O'qituvchi", plural: "O'qituvchilar", short: "O'qituvchi", icon: UserSquare2, minPassword: 6 },
+  parent: { label: 'Ota-ona', plural: 'Ota-onalar', short: 'Ota-ona', icon: UsersRound, minPassword: 6 },
   student: { label: "O'quvchi", plural: "O'quvchilar", short: "O'quvchi", icon: GraduationCap, minPassword: 4 },
 };
 
-/** Ism yonidagi qisqa izoh: guruh, fan yoki telefon */
-export const contextOf = (a) =>
-  (a.role === 'student' ? a.groupName || 'Guruhsiz' : a.role === 'teacher' ? a.subject : a.phone) || '';
+export const firstName = (name) => name.trim().split(/\s+/)[0];
+
+/** Ism yonidagi qisqa izoh: guruh, fan, farzandlari yoki telefon */
+export function contextOf(a) {
+  if (a.role === 'student') return a.groupName || 'Guruhsiz';
+  if (a.role === 'teacher') return a.subject || '';
+  if (a.role === 'parent') return a.children.length === 1 ? a.children[0].name : a.children.map((c) => firstName(c.name)).join(', ') || 'Farzandi biriktirilmagan';
+  return a.phone || '';
+}
 
 export const isTouch = window.matchMedia('(pointer: coarse)').matches;
 
@@ -56,10 +64,10 @@ export function passwordProblem(password, role) {
   return '';
 }
 
-/** Tayyor parol: o'quvchiga 6 xonali raqam, xodimga k7mq-4xwp ko'rinishida */
+/** Tayyor parol: o'quvchi va ota-onaga 6 xonali raqam, xodimga k7mq-4xwp ko'rinishida */
 export function makePassword(role) {
   const pick = (abc, n) => Array.from(crypto.getRandomValues(new Uint32Array(n)), (x) => abc[x % abc.length]).join('');
-  if (role === 'student') return pick('123456789', 1) + pick('0123456789', 5);
+  if (role === 'student' || role === 'parent') return pick('123456789', 1) + pick('0123456789', 5);
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
   return `${pick(abc, 4)}-${pick(abc, 4)}`;
 }
@@ -68,18 +76,18 @@ export function makePassword(role) {
 export const isEasyPassword = (password, login) =>
   /^(.)\1+$/.test(password)
   || '01234567890 09876543210'.includes(password)
-  || /^(parol|password|qwerty|admin|teacher|student)/i.test(password)
+  || /^(parol|password|qwerty|admin|teacher|student|parent)/i.test(password)
   || password.toLowerCase() === login;
 
 /* ───────────── Ulashish ───────────── */
 
 export function credentialsText({ name, role, login, password }, botUsername) {
   return [
-    `EduPanel: ${name} (${ROLES[role].label.toLowerCase()})`,
+    `${BRAND}: ${name} (${ROLES[role].label.toLowerCase()})`,
     `Login: ${login}`,
     password && `Parol: ${password}`,
     `Kirish: ${window.location.origin}`,
-    role === 'student' && botUsername && `Ota-onalar uchun bot: https://t.me/${botUsername}`,
+    role === 'parent' && botUsername && `Telegram bot: https://t.me/${botUsername} (login va parol shu)`,
   ].filter(Boolean).join('\n');
 }
 
@@ -106,12 +114,13 @@ export function useAccounts() {
     error,
     reload,
     put: (a) => setData((list) => [...(list || []).filter((x) => x.id !== a.id), a]),
-    drop: (id) => setData((list) => list.filter((x) => x.id !== id)),
+    // O'quvchi o'chsa, u ota-onasining hisobidan ham chiqadi: ro'yxat serverdan yangilanadi
+    drop: (id) => { setData((list) => list.filter((x) => x.id !== id)); reload(true); },
   };
 }
 
 /**
- * Ochiq oyna manzilda turadi: ?new=teacher, ?id=..., ?id=...&do=password.
+ * Ochiq oyna manzilda turadi: ?new=teacher, ?new=parent&child=..., ?id=..., ?id=...&do=password.
  * Shuning uchun telefondagi "orqaga" tugmasi ilovadan chiqarmaydi, bir qadam orqaga qaytaradi.
  * Nechta qadam ochilgani tarixda state.sheet da sanaladi; boshqa sahifadan havola state={{ sheet: 1 }} bilan beriladi.
  */
@@ -125,12 +134,13 @@ export function useSheet() {
   const step = params.get('do');
   const url = (next) => {
     const p = new URLSearchParams(params);
-    ['new', 'id', 'do'].forEach((k) => p.delete(k));
+    ['new', 'child', 'id', 'do'].forEach((k) => p.delete(k));
     Object.entries(next).forEach(([k, v]) => p.set(k, v));
     return { search: p.toString() };
   };
   return {
     key, id, step,
+    child: params.get('child'), // ota-ona hisobi shu o'quvchi uchun ochilyapti
     create: role && (ROLES[role] ? role : 'student'),
     open: (next) => nav(url(next), { state: { sheet: depth + 1 } }),
     back: () => (depth ? nav(-1) : nav(url(step ? { id } : {}), { replace: true })),
