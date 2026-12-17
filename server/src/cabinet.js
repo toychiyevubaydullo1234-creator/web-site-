@@ -1,7 +1,7 @@
 import { data, today, isoDate, isoDaysAgo } from './db.js';
 import {
   leaderboard, rankOf, attendanceStats, avgActivity, findAttendance, findActivity, studentExamResults, periodStats,
-  activeRewards, availableCoins, pendingCost, studentProfile,
+  activeRewards, availableCoins, pendingCost, studentProfile, paymentOf,
 } from './services.js';
 
 /* Bitta o'quvchi haqidagi sahifalar. O'quvchi kabineti va ota-ona paneli shu yerdan oladi */
@@ -15,6 +15,7 @@ export function overview(s) {
 
   return {
     profile: studentProfile(s),
+    payment: paymentOf(s.id),
     coins: s.coins || 0,
     availableCoins: avail,
     pendingCoins: pendingCost(s.id),

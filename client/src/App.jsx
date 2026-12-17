@@ -11,6 +11,7 @@ import Teachers from './pages/Teachers';
 import Accounts from './pages/Accounts';
 import Telegram from './pages/Telegram';
 import Profile from './pages/Profile';
+import Payments from './pages/Payments';
 import Rewards from './pages/Rewards';
 import { StudentHome, StudentRating, StudentRewards, StudentResults } from './pages/StudentPages';
 import { ParentAttendance, ParentCabinet, ParentHome } from './pages/ParentPages';
@@ -54,6 +55,7 @@ export default function App() {
             <Route path="students" element={<Students />} />
             <Route path="accounts" element={<Protected admin><Accounts key="all" /></Protected>} />
             <Route path="parents" element={<Protected admin><Accounts key="parents" only="parent" /></Protected>} />
+            <Route path="payments" element={<Protected admin><Payments /></Protected>} />
             <Route path="rewards" element={<Protected admin><Rewards /></Protected>} />
             <Route path="teachers" element={<Protected admin><Teachers /></Protected>} />
             <Route path="telegram" element={<Protected admin><Telegram /></Protected>} />

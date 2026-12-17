@@ -1,17 +1,18 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronRight, KeyRound, Plus, Search, SearchX, WifiOff, X } from 'lucide-react';
+import { t } from '../i18n';
 import { ROLES, contextOf, searchKey, useAccounts, useSheet } from '../accounts';
 import { Avatar, Empty, Skeleton } from '../components/ui';
 import AccountSheet from '../components/AccountSheet';
 
 const FILTERS = [
-  ['all', 'Hammasi'],
-  ['nopass', 'Parolsiz'],
-  ['student', "O'quvchilar"],
-  ['parent', 'Ota-onalar'],
-  ['teacher', "O'qituvchilar"],
-  ['admin', 'Adminlar'],
+  ['all', t('Hammasi')],
+  ['nopass', t('Parolsiz')],
+  ['student', t("O'quvchilar")],
+  ['parent', t('Ota-onalar')],
+  ['teacher', t("O'qituvchilar")],
+  ['admin', t('Adminlar')],
 ];
 const inFilter = (a, f) => f === 'all' || (f === 'nopass' ? !a.hasPassword : a.role === f);
 
@@ -20,9 +21,9 @@ function Row({ account: a, onClick, badge }) {
   return (
     <button type="button" className="acc-row" onClick={onClick}>
       <Avatar name={a.name} />
-      <span className="acc-name"><b>{a.name}</b>{a.self && <span className="badge primary">Siz</span>}</span>
+      <span className="acc-name"><b>{a.name}</b>{a.self && <span className="badge primary">{t('Siz')}</span>}</span>
       <span className="acc-sub"><code>{a.login}</code><span>{context}</span></span>
-      <span className="acc-end">{badge && !a.hasPassword && <span className="badge excused">Parol yo'q</span>}<ChevronRight size={18} /></span>
+      <span className="acc-end">{badge && !a.hasPassword && <span className="badge excused">{t("Parol yo'q")}</span>}<ChevronRight size={18} /></span>
     </button>
   );
 }
@@ -33,8 +34,8 @@ function WaitingRow({ student: s, onClick }) {
     <button type="button" className="acc-row" onClick={onClick}>
       <Avatar name={s.name} />
       <span className="acc-name"><b>{s.name}</b></span>
-      <span className="acc-sub"><span>{s.groupName || 'Guruhsiz'}</span><span className="hide-sm">{s.parentName}</span></span>
-      <span className="acc-end"><span className="badge primary"><Plus size={14} />Ochish</span></span>
+      <span className="acc-sub"><span>{s.groupName || t('Guruhsiz')}</span><span className="hide-sm">{s.parentName}</span></span>
+      <span className="acc-end"><span className="badge primary"><Plus size={14} />{t('Ochish')}</span></span>
     </button>
   );
 }
@@ -69,10 +70,10 @@ export default function Accounts({ only }) {
 
   let body;
   if (!accounts && error) {
-    body = <div className="card"><Empty icon={WifiOff} title="Hisoblar yuklanmadi" text={error} action={<button type="button" className="btn btn-primary" onClick={() => reload()}>Qayta urinish</button>} /></div>;
+    body = <div className="card"><Empty icon={WifiOff} title={t('Hisoblar yuklanmadi')} text={error} action={<button type="button" className="btn btn-primary" onClick={() => reload()}>{t('Qayta urinish')}</button>} /></div>;
   } else if (!accounts) {
     body = (
-      <div className="card acc-list" aria-busy="true" aria-label="Yuklanmoqda">
+      <div className="card acc-list" aria-busy="true" aria-label={t('Yuklanmoqda')}>
         {[62, 48, 70, 55, 66, 50].map((w, i) => (
           <div key={i} className="acc-row">
             <Skeleton h={40} w={40} style={{ borderRadius: '50%' }} />
@@ -82,12 +83,12 @@ export default function Accounts({ only }) {
       </div>
     );
   } else if (!sections.length && !waiting.length) {
-    const add1 = <button type="button" className="btn btn-primary" onClick={add}><Plus size={17} />Hisob qo'shish</button>;
+    const add1 = <button type="button" className="btn btn-primary" onClick={add}><Plus size={17} />{t("Hisob qo'shish")}</button>;
     body = (
       <div className="card">
-        {q ? <Empty icon={SearchX} title="Hech kim topilmadi" text={`«${q.trim()}» degan ism yoki login yo'q`} action={<button type="button" className="btn btn-secondary" onClick={() => setQ('')}>Qidiruvni tozalash</button>} />
-          : filter === 'nopass' ? <Empty icon={KeyRound} title="Hammaga parol berilgan" text="Parolsiz qolgan o'quvchi yo'q" action={<button type="button" className="btn btn-secondary" onClick={() => setFilter('all')}>Hamma hisoblar</button>} />
-            : <Empty icon={ROLES[filter]?.icon || KeyRound} title={`Hali ${(ROLES[filter]?.label || '').toLowerCase()} hisobi yo'q`} text="Qo'shsangiz, login va parol tayyor chiqadi" action={add1} />}
+        {q ? <Empty icon={SearchX} title={t('Hech kim topilmadi')} text={t("«{0}» degan ism yoki login yo'q", q.trim())} action={<button type="button" className="btn btn-secondary" onClick={() => setQ('')}>{t('Qidiruvni tozalash')}</button>} />
+          : filter === 'nopass' ? <Empty icon={KeyRound} title={t('Hammaga parol berilgan')} text={t("Parolsiz qolgan o'quvchi yo'q")} action={<button type="button" className="btn btn-secondary" onClick={() => setFilter('all')}>{t('Hamma hisoblar')}</button>} />
+            : <Empty icon={ROLES[filter]?.icon || KeyRound} title={t("Hali {0} hisobi yo'q", (ROLES[filter]?.label || '').toLowerCase())} text={t("Qo'shsangiz, login va parol tayyor chiqadi")} action={add1} />}
       </div>
     );
   } else {
@@ -102,7 +103,7 @@ export default function Accounts({ only }) {
     if (waiting.length) {
       body.push(
         <section key="waiting">
-          <h2 className="acc-group">Ota-onasiga hisob ochilmagan<span>{waiting.length}</span></h2>
+          <h2 className="acc-group">{t('Ota-onasiga hisob ochilmagan')}<span>{waiting.length}</span></h2>
           <div className="card acc-list">
             {waiting.map((s) => <WaitingRow key={s.id} student={s} onClick={() => sheet.open({ new: 'parent', child: s.id })} />)}
           </div>
@@ -115,17 +116,17 @@ export default function Accounts({ only }) {
     <div className="acc-page">
       <div className="page-head">
         <div>
-          <h1>{only ? ROLES[only].plural : 'Hisoblar'}</h1>
-          <p>{only === 'parent' ? "Farzandining davomati va natijalarini o'z login va paroli bilan ko'radi" : 'Login va parolni faqat administrator beradi va almashtiradi'}</p>
+          <h1>{only ? ROLES[only].plural : t('Hisoblar')}</h1>
+          <p>{only === 'parent' ? t("Farzandining davomati va natijalarini o'z login va paroli bilan ko'radi") : t('Login va parolni faqat administrator beradi va almashtiradi')}</p>
         </div>
-        <button type="button" className="btn btn-primary btn-lg acc-add" onClick={add}><Plus size={18} />Hisob qo'shish</button>
+        <button type="button" className="btn btn-primary btn-lg acc-add" onClick={add}><Plus size={18} />{t("Hisob qo'shish")}</button>
       </div>
 
       <div className="acc-tools">
         <div className="input-icon">
           <Search size={18} />
-          <input className="input" type="search" placeholder="Ism yoki login" aria-label="Hisob qidirish" value={q} onChange={(e) => setQ(e.target.value)} />
-          {q && <button type="button" className="icon-btn plain sm" onClick={() => setQ('')} aria-label="Qidiruvni tozalash"><X size={17} /></button>}
+          <input className="input" type="search" placeholder={t('Ism yoki login')} aria-label={t('Hisob qidirish')} value={q} onChange={(e) => setQ(e.target.value)} />
+          {q && <button type="button" className="icon-btn plain sm" onClick={() => setQ('')} aria-label={t('Qidiruvni tozalash')}><X size={17} /></button>}
         </div>
         {!only && <div className="chips">
           {FILTERS.map(([k, label]) => {
@@ -142,7 +143,7 @@ export default function Accounts({ only }) {
 
       {body}
 
-      <button type="button" className="fab" onClick={add}><Plus size={22} />Hisob qo'shish</button>
+      <button type="button" className="fab" onClick={add}><Plus size={22} />{t("Hisob qo'shish")}</button>
       <AccountSheet sheet={sheet} accounts={accounts} onSaved={put} onDeleted={drop} />
     </div>
   );

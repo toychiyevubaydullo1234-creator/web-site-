@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { data, save, uid, makeLogin, isoDate } from './db.js';
+import { data, save, uid, makeLogin, isoDate, today } from './db.js';
 
 /** Birinchi ishga tushishda admin va (ixtiyoriy) namunaviy ma'lumotlar yaratadi */
 export function seed() {
@@ -93,6 +93,12 @@ export function seed() {
   data.users.push({
     id: uid(), role: 'parent', name: 'Malika Toshmatova', username: 'malika.t',
     phone: kids[0].parentPhone, childIds: kids.map((s) => s.id), passwordHash: demoHash, createdAt: now,
+  });
+
+  // Joriy oy to'lovi: har uchinchi o'quvchi hali to'lamagan
+  const month = today().slice(0, 7);
+  data.students.forEach((s, i) => {
+    if (i % 3) data.payments.push({ id: `${s.id}:${month}`, studentId: s.id, month, paidAt: now, by: data.users[0].id });
   });
 
   // Imtihonlar

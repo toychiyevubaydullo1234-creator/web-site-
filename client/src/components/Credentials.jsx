@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Check, ChevronRight, CircleAlert, Copy, Eye, EyeOff, KeyRound, Pencil, Plus, RefreshCw, Send, Share2, UsersRound } from 'lucide-react';
+import { t } from '../i18n';
 import { api } from '../api';
 import { useAuth } from '../context';
 import {
@@ -27,7 +28,7 @@ function useCopy(text) {
 function CopyButton({ text, label }) {
   const [copied, copy] = useCopy(text);
   return (
-    <button type="button" className={`icon-btn plain copy-btn ${copied ? 'done' : ''}`} onClick={copy} aria-label={copied ? 'Nusxalandi' : label} title={label}>
+    <button type="button" className={`icon-btn plain copy-btn ${copied ? 'done' : ''}`} onClick={copy} aria-label={copied ? t('Nusxalandi') : label} title={label}>
       {copied ? <Check size={19} /> : <Copy size={19} />}
     </button>
   );
@@ -48,13 +49,13 @@ function Ticket({ account, credentials: { login, password } }) {
       </div>
       <div className="ticket-body">
         <div className="ticket-line">
-          <div><span>Login</span><code>{login}</code></div>
-          <CopyButton text={login} label="Loginni nusxalash" />
+          <div><span>{t('Login')}</span><code>{login}</code></div>
+          <CopyButton text={login} label={t('Loginni nusxalash')} />
         </div>
         {password && (
           <div className="ticket-line">
-            <div><span>Parol</span><code>{password}</code></div>
-            <CopyButton text={password} label="Parolni nusxalash" />
+            <div><span>{t('Parol')}</span><code>{password}</code></div>
+            <CopyButton text={password} label={t('Parolni nusxalash')} />
           </div>
         )}
       </div>
@@ -71,27 +72,27 @@ export function Issued({ title, account, credentials, onClose, onMore, onParent 
   const share = () => navigator.share({ text }).catch(() => {}); // ulashish oynasi yopilsa ham xato qaytadi
   return (
     <>
-      <SheetHead title={title} subtitle={account.self ? "Esda saqlang yoki nusxalab qo'ying" : credentials.password ? 'Login va parolni egasiga yuboring' : 'Yangi loginni egasiga yuboring'} onClose={onClose} />
+      <SheetHead title={title} subtitle={account.self ? t("Esda saqlang yoki nusxalab qo'ying") : credentials.password ? t('Login va parolni egasiga yuboring') : t('Yangi loginni egasiga yuboring')} onClose={onClose} />
       <div className="modal-body">
         <Ticket account={account} credentials={credentials} />
         <p className="sheet-note">
           {credentials.password
-            ? "Parol faqat hozir ko'rinadi. Keyin uni ko'rib bo'lmaydi, faqat yangisini berish mumkin."
-            : "Parol o'zgarmadi. Endi shu yangi login bilan kiriladi."}
-          {account.role === 'parent' && botUsername && ` Telegramdagi @${botUsername} botiga ham shu login va parol bilan kiradi.`}
+            ? t("Parol faqat hozir ko'rinadi. Keyin uni ko'rib bo'lmaydi, faqat yangisini berish mumkin.")
+            : t("Parol o'zgarmadi. Endi shu yangi login bilan kiriladi.")}
+          {account.role === 'parent' && botUsername && ' ' + t('Telegramdagi @{0} botiga ham shu login va parol bilan kiradi.', botUsername)}
         </p>
         {onParent && (
           <div className="menu">
-            <button type="button" onClick={onParent}><UsersRound size={20} /><span>Ota-onasiga ham hisob ochish</span><ChevronRight size={18} /></button>
+            <button type="button" onClick={onParent}><UsersRound size={20} /><span>{t('Ota-onasiga ham hisob ochish')}</span><ChevronRight size={18} /></button>
           </div>
         )}
       </div>
       <div className="modal-foot">
-        {onMore && <button type="button" className="btn btn-ghost btn-lg more" onClick={onMore}><Plus size={18} />Yana hisob qo'shish</button>}
+        {onMore && <button type="button" className="btn btn-ghost btn-lg more" onClick={onMore}><Plus size={18} />{t("Yana hisob qo'shish")}</button>}
         <button type="button" className={`btn btn-lg ${canShare ? 'btn-secondary' : 'btn-primary'}`} onClick={copy}>
-          {copied ? <Check size={18} /> : <Copy size={18} />}{copied ? 'Nusxalandi' : 'Nusxalash'}
+          {copied ? <Check size={18} /> : <Copy size={18} />}{copied ? t('Nusxalandi') : t('Nusxalash')}
         </button>
-        {canShare && <button type="button" className="btn btn-primary btn-lg" onClick={share}><Share2 size={18} />Ulashish</button>}
+        {canShare && <button type="button" className="btn btn-primary btn-lg" onClick={share}><Share2 size={18} />{t('Ulashish')}</button>}
       </div>
     </>
   );
@@ -101,9 +102,9 @@ export function Issued({ title, account, credentials, onClose, onMore, onParent 
 export function CredentialsModal({ data, onClose }) {
   const nav = useNavigate();
   return (
-    <Sheet open={!!data} onClose={onClose} label="Hisob tayyor" dismissible={false}>
+    <Sheet open={!!data} onClose={onClose} label={t('Hisob tayyor')} dismissible={false}>
       {data && (
-        <Issued title="Hisob tayyor" account={data.account} credentials={data.credentials} onClose={onClose}
+        <Issued title={t('Hisob tayyor')} account={data.account} credentials={data.credentials} onClose={onClose}
           onParent={() => nav(`/parents?new=parent&child=${data.account.id}`, { state: { sheet: 1 } })} />
       )}
     </Sheet>
@@ -113,14 +114,14 @@ export function CredentialsModal({ data, onClose }) {
 /* ───────────── Maydonlar ───────────── */
 
 /** Login maydoni: yozayotganda band yoki band emasligi ko'rinadi (taken — band loginlar) */
-export function LoginField({ label = 'Login', value, onChange, onBlur, taken, tried }) {
+export function LoginField({ label = t('Login'), value, onChange, onBlur, taken, tried }) {
   const problem = loginProblem(value, taken);
   const ready = taken && !problem;
   return (
     <Field
       label={label}
       error={(tried || value.length >= 3) && problem}
-      hint={ready ? 'Login band emas' : 'Lotin harflari, raqam va nuqta'}
+      hint={ready ? t('Login band emas') : t('Lotin harflari, raqam va nuqta')}
       action={ready ? <Check size={19} className="field-mark ok" /> : problem && value.length >= 3 && <CircleAlert size={19} className="field-mark no" />}
     >
       <input name="login" className="input mono" value={value} onChange={(e) => onChange(cleanLogin(e.target.value))} onBlur={onBlur}
@@ -129,7 +130,7 @@ export function LoginField({ label = 'Login', value, onChange, onBlur, taken, tr
   );
 }
 
-export function PasswordField({ label = 'Parol', value, onChange, role, login, tried, hint }) {
+export function PasswordField({ label = t('Parol'), value, onChange, role, login, tried, hint }) {
   const [turns, setTurns] = useState(0);
   const problem = passwordProblem(value, role);
   const easy = !problem && isEasyPassword(value, login);
@@ -138,9 +139,9 @@ export function PasswordField({ label = 'Parol', value, onChange, role, login, t
     <Field
       label={label}
       error={tried && problem}
-      hint={problem || (easy ? <span className="warn">Bu parolni topish oson</span> : hint)}
+      hint={problem || (easy ? <span className="warn">{t('Bu parolni topish oson')}</span> : hint)}
       action={(
-        <button type="button" className="icon-btn plain" onClick={renew} aria-label="Boshqa parol yaratish" title="Boshqa parol yaratish">
+        <button type="button" className="icon-btn plain" onClick={renew} aria-label={t('Boshqa parol yaratish')} title={t('Boshqa parol yaratish')}>
           <RefreshCw size={19} style={{ transform: `rotate(${turns * 180}deg)` }} className="turn" />
         </button>
       )}
@@ -179,23 +180,23 @@ export function ChangeCredentials({ what, account, taken, onBack, onClose, onSav
         ...(isLogin ? { login } : { password }),
         ...(account.self && { currentPassword: current }),
       });
-      onSaved({ ...res, title: isLogin ? 'Login almashtirildi' : 'Yangi parol tayyor' });
+      onSaved({ ...res, title: isLogin ? t('Login almashtirildi') : t('Yangi parol tayyor') });
     } catch (err) { setError(err.message); setBusy(false); }
   };
 
   return (
     <form onSubmit={submit} noValidate>
       <SheetHead
-        title={isLogin ? 'Loginni almashtirish' : account.self ? 'Parolni almashtirish' : account.hasPassword ? 'Yangi parol berish' : 'Parol berish'}
+        title={isLogin ? t('Loginni almashtirish') : account.self ? t('Parolni almashtirish') : account.hasPassword ? t('Yangi parol berish') : t('Parol berish')}
         subtitle={account.name} onBack={onBack} onClose={onClose}
       />
       <div className="modal-body fields">
         {account.self && (
           <Field
-            label="Hozirgi parolingiz" error={tried && !current && 'Hozirgi parolni yozing'}
-            hint="Bu o'z hisobingiz, shuning uchun so'raladi"
+            label={t('Hozirgi parolingiz')} error={tried && !current && t('Hozirgi parolni yozing')}
+            hint={t("Bu o'z hisobingiz, shuning uchun so'raladi")}
             action={(
-              <button type="button" className="icon-btn plain" onClick={() => setShowCurrent(!showCurrent)} aria-label={showCurrent ? 'Parolni yashirish' : "Parolni ko'rsatish"}>
+              <button type="button" className="icon-btn plain" onClick={() => setShowCurrent(!showCurrent)} aria-label={showCurrent ? t('Parolni yashirish') : t("Parolni ko'rsatish")}>
                 {showCurrent ? <EyeOff size={19} /> : <Eye size={19} />}
               </button>
             )}
@@ -205,22 +206,22 @@ export function ChangeCredentials({ what, account, taken, onBack, onClose, onSav
           </Field>
         )}
         {isLogin
-          ? <LoginField label="Yangi login" value={login} onChange={setLogin} taken={login === account.login ? undefined : others} tried={tried} />
-          : <PasswordField label="Yangi parol" value={password} onChange={setPassword} role={account.role} login={account.login} tried={tried}
-              hint="Tayyor parol. O'zingiz ham yozishingiz mumkin" />}
+          ? <LoginField label={t('Yangi login')} value={login} onChange={setLogin} taken={login === account.login ? undefined : others} tried={tried} />
+          : <PasswordField label={t('Yangi parol')} value={password} onChange={setPassword} role={account.role} login={account.login} tried={tried}
+              hint={t("Tayyor parol. O'zingiz ham yozishingiz mumkin")} />}
         <p className="sheet-note">
           {isLogin
-            ? "Eski login bilan endi kirib bo'lmaydi. Parol o'zgarmaydi."
+            ? t("Eski login bilan endi kirib bo'lmaydi. Parol o'zgarmaydi.")
             : account.self
-              ? "Boshqa qurilmalarda ochiq turgan bo'lsa, u yerdan chiqib ketadi."
-              : "Eski parol ishlamay qoladi. Hisob ochiq turgan qurilmalardan chiqib ketadi."}
+              ? t("Boshqa qurilmalarda ochiq turgan bo'lsa, u yerdan chiqib ketadi.")
+              : t('Eski parol ishlamay qoladi. Hisob ochiq turgan qurilmalardan chiqib ketadi.')}
         </p>
       </div>
       <div className="modal-foot">
         {error && <p className="error-text" role="alert">{error}</p>}
-        <button type="button" className="btn btn-secondary btn-lg cancel" onClick={onBack || onClose}>Bekor qilish</button>
+        <button type="button" className="btn btn-secondary btn-lg cancel" onClick={onBack || onClose}>{t('Bekor qilish')}</button>
         <button className="btn btn-primary btn-lg" disabled={busy || (isLogin && login === account.login)}>
-          {busy ? <span className="spinner" /> : isLogin ? 'Almashtirish' : 'Parolni saqlash'}
+          {busy ? <span className="spinner" /> : isLogin ? t('Almashtirish') : t('Parolni saqlash')}
         </button>
       </div>
     </form>
@@ -234,11 +235,11 @@ export function AccessPanel({ login, hasPassword }) {
   return (
     <div className="access">
       <div className="ticket-line">
-        <div><span>Login</span><code>{login}</code></div>
-        <CopyButton text={login} label="Loginni nusxalash" />
+        <div><span>{t('Login')}</span><code>{login}</code></div>
+        <CopyButton text={login} label={t('Loginni nusxalash')} />
       </div>
       <div className="ticket-line">
-        <div><span>Parol</span>{hasPassword ? <code className="dots" aria-label="Yashirin">••••••</code> : <em>Hali berilmagan</em>}</div>
+        <div><span>{t('Parol')}</span>{hasPassword ? <code className="dots" aria-label={t('Yashirin')}>••••••</code> : <em>{t('Hali berilmagan')}</em>}</div>
       </div>
     </div>
   );
@@ -256,30 +257,30 @@ export function CredentialsCard({ student, onUpdated }) {
   return (
     <section>
       <div className="row between" style={{ marginBottom: 10 }}>
-        <div className="section-title" style={{ margin: 0 }}>Kirish ma'lumotlari</div>
-        <span className={`badge ${student.parents.length ? 'tg' : ''}`}><Send size={12} />{student.parents.length ? `${student.parents.length} ota-ona botda` : 'Botga kirilmagan'}</span>
+        <div className="section-title" style={{ margin: 0 }}>{t("Kirish ma'lumotlari")}</div>
+        <span className={`badge ${student.parents.length ? 'tg' : ''}`}><Send size={12} />{student.parents.length ? t('{0} ota-ona botda', student.parents.length) : t('Botga kirilmagan')}</span>
       </div>
       <AccessPanel login={student.login} hasPassword={student.hasPassword} />
       {isAdmin && (
         <div className="row" style={{ marginTop: 10 }}>
-          <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => open('password')}><KeyRound size={16} />{student.hasPassword ? 'Yangi parol' : 'Parol berish'}</button>
-          <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => open('login')}><Pencil size={16} />Yangi login</button>
+          <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => open('password')}><KeyRound size={16} />{student.hasPassword ? t('Yangi parol') : t('Parol berish')}</button>
+          <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => open('login')}><Pencil size={16} />{t('Yangi login')}</button>
         </div>
       )}
-      {!isAdmin && <p className="sheet-note" style={{ marginTop: 10 }}>Login va parolni administrator beradi va almashtiradi.</p>}
+      {!isAdmin && <p className="sheet-note" style={{ marginTop: 10 }}>{t('Login va parolni administrator beradi va almashtiradi.')}</p>}
 
       {isAdmin && (
         <div className="menu boxed">
           {student.parentAccounts.map((p) => (
-            <Link key={p.id} to={`/parents?id=${p.id}`} state={{ sheet: 1 }}><UsersRound size={20} /><span>{p.name}<small>Ota-ona · {p.login}</small></span><ChevronRight size={18} /></Link>
+            <Link key={p.id} to={`/parents?id=${p.id}`} state={{ sheet: 1 }}><UsersRound size={20} /><span>{p.name}<small>{t('Ota-ona · {0}', p.login)}</small></span><ChevronRight size={18} /></Link>
           ))}
           {!student.parentAccounts.length && (
-            <Link to={`/parents?new=parent&child=${student.id}`} state={{ sheet: 1 }}><UsersRound size={20} /><span>Ota-onasiga hisob ochish<small>Farzandini o'z logini bilan ko'radi</small></span><ChevronRight size={18} /></Link>
+            <Link to={`/parents?new=parent&child=${student.id}`} state={{ sheet: 1 }}><UsersRound size={20} /><span>{t('Ota-onasiga hisob ochish')}<small>{t("Farzandini o'z logini bilan ko'radi")}</small></span><ChevronRight size={18} /></Link>
           )}
         </div>
       )}
 
-      <Sheet open={!!what} onClose={() => setWhat(null)} label="Kirish ma'lumotlari" dismissible={!issued}>
+      <Sheet open={!!what} onClose={() => setWhat(null)} label={t("Kirish ma'lumotlari")} dismissible={!issued}>
         {issued
           ? <Issued {...issued} onClose={() => setWhat(null)} />
           : what && <ChangeCredentials key={what} what={what} account={account} onClose={() => setWhat(null)} onSaved={saved} />}

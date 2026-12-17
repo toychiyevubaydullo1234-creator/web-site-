@@ -1,24 +1,25 @@
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { GraduationCap, ShieldCheck, UserSquare2, UsersRound } from 'lucide-react';
+import { t } from './i18n';
 import { api } from './api';
 import { BRAND } from './components/Logo';
 import { useFetch } from './components/ui';
 
 /** Hisob turlari (ro'yxatdagi tartibda). minPassword server/src/accounts.js bilan bir xil */
 export const ROLES = {
-  admin: { label: 'Administrator', plural: 'Administratorlar', short: 'Admin', icon: ShieldCheck, minPassword: 6 },
-  teacher: { label: "O'qituvchi", plural: "O'qituvchilar", short: "O'qituvchi", icon: UserSquare2, minPassword: 6 },
-  parent: { label: 'Ota-ona', plural: 'Ota-onalar', short: 'Ota-ona', icon: UsersRound, minPassword: 6 },
-  student: { label: "O'quvchi", plural: "O'quvchilar", short: "O'quvchi", icon: GraduationCap, minPassword: 4 },
+  admin: { label: t('Administrator'), plural: t('Administratorlar'), short: t('Admin'), icon: ShieldCheck, minPassword: 6 },
+  teacher: { label: t("O'qituvchi"), plural: t("O'qituvchilar"), short: t("O'qituvchi"), icon: UserSquare2, minPassword: 6 },
+  parent: { label: t('Ota-ona'), plural: t('Ota-onalar'), short: t('Ota-ona'), icon: UsersRound, minPassword: 6 },
+  student: { label: t("O'quvchi"), plural: t("O'quvchilar"), short: t("O'quvchi"), icon: GraduationCap, minPassword: 4 },
 };
 
 export const firstName = (name) => name.trim().split(/\s+/)[0];
 
 /** Ism yonidagi qisqa izoh: guruh, fan, farzandlari yoki telefon */
 export function contextOf(a) {
-  if (a.role === 'student') return a.groupName || 'Guruhsiz';
+  if (a.role === 'student') return a.groupName || t('Guruhsiz');
   if (a.role === 'teacher') return a.subject || '';
-  if (a.role === 'parent') return a.children.length === 1 ? a.children[0].name : a.children.map((c) => firstName(c.name)).join(', ') || 'Farzandi biriktirilmagan';
+  if (a.role === 'parent') return a.children.length === 1 ? a.children[0].name : a.children.map((c) => firstName(c.name)).join(', ') || t('Farzandi biriktirilmagan');
   return a.phone || '';
 }
 
@@ -53,14 +54,14 @@ export function suggestLogin(name, taken) {
 export const cleanLogin = (v) => latin(v).replace(/\s+/g, '.').replace(/[^a-z0-9_.]/g, '').slice(0, 40);
 
 export function loginProblem(login, taken) {
-  if (login.length < 3) return 'Kamida 3 ta belgi';
-  if (taken?.has(login)) return 'Bu login band';
+  if (login.length < 3) return t('Kamida 3 ta belgi');
+  if (taken?.has(login)) return t('Bu login band');
   return '';
 }
 
 export function passwordProblem(password, role) {
-  if (password.length < ROLES[role].minPassword) return `Kamida ${ROLES[role].minPassword} ta belgi`;
-  if (password !== password.trim()) return "Boshida yoki oxirida bo'sh joy bor";
+  if (password.length < ROLES[role].minPassword) return t('Kamida {0} ta belgi', ROLES[role].minPassword);
+  if (password !== password.trim()) return t("Boshida yoki oxirida bo'sh joy bor");
   return '';
 }
 
@@ -84,10 +85,10 @@ export const isEasyPassword = (password, login) =>
 export function credentialsText({ name, role, login, password }, botUsername) {
   return [
     `${BRAND}: ${name} (${ROLES[role].label.toLowerCase()})`,
-    `Login: ${login}`,
-    password && `Parol: ${password}`,
-    `Kirish: ${window.location.origin}`,
-    role === 'parent' && botUsername && `Telegram bot: https://t.me/${botUsername} (login va parol shu)`,
+    t('Login: {0}', login),
+    password && t('Parol: {0}', password),
+    t('Kirish: {0}', window.location.origin),
+    role === 'parent' && botUsername && t('Telegram bot: https://t.me/{0} (login va parol shu)', botUsername),
   ].filter(Boolean).join('\n');
 }
 

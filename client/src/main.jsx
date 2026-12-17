@@ -1,23 +1,28 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import App from './App';
-import { AuthProvider, ThemeProvider, ToastProvider } from './context';
+import { loadTexts } from './i18n';
 import './styles.css';
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <BrowserRouter>
-      <ThemeProvider>
-        <ToastProvider>
-          <AuthProvider>
-            <App />
-          </AuthProvider>
-        </ToastProvider>
-      </ThemeProvider>
-    </BrowserRouter>
-  </React.StrictMode>,
-);
+// Avval til: sahifalardagi matnlar fayl o'qilayotganda tarjima qilinadi, shuning uchun ilova lug'atdan keyin yuklanadi
+async function start() {
+  await loadTexts();
+  const [{ default: App }, { AuthProvider, ThemeProvider, ToastProvider }] = await Promise.all([import('./App'), import('./context')]);
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    <React.StrictMode>
+      <BrowserRouter>
+        <ThemeProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </ToastProvider>
+        </ThemeProvider>
+      </BrowserRouter>
+    </React.StrictMode>,
+  );
+}
+start();
 
 // Service worker: internet yo'q paytda "Internet yo'q" sahifasini ko'rsatadi (faqat production build'da)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

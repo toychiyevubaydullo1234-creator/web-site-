@@ -1,3 +1,5 @@
+import { t, tServer } from './i18n';
+
 const TOKEN_KEY = 'edu_token';
 
 // Sayt va server alohida joyda bo'lsa (masalan, sayt Vercel'da, server Railway'da),
@@ -6,7 +8,7 @@ const TOKEN_KEY = 'edu_token';
 const API_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '').replace(/\/api$/, '');
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
-export const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));
+export const setToken = (token) => (token ? localStorage.setItem(TOKEN_KEY, token) : localStorage.removeItem(TOKEN_KEY));
 
 async function request(method, url, body) {
   let res;
@@ -20,7 +22,7 @@ async function request(method, url, body) {
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new Error("Server bilan aloqa yo'q. Internetni tekshirib, qayta urinib ko'ring");
+    throw new Error(t("Server bilan aloqa yo'q. Internetni tekshirib, qayta urinib ko'ring"));
   }
   let data = null;
   try { data = await res.json(); } catch { /* bo'sh yoki JSON bo'lmagan javob */ }
@@ -29,11 +31,11 @@ async function request(method, url, body) {
     window.dispatchEvent(new Event('auth:logout'));
   }
   if (!res.ok) {
-    if (data?.error) throw new Error(data.error);
+    if (data?.error) throw new Error(tServer(data.error));
     // JSON'siz 404 — so'rov umuman serverga yetmagan (masalan, sayt Vercel'da, server ulanmagan)
-    if (res.status === 404) throw new Error('Server topilmadi (404): sayt serverga ulanmagan');
-    if (res.status >= 500) throw new Error(`Server ishlamayapti (${res.status}). Birozdan keyin qayta urinib ko'ring`);
-    throw new Error(`Xatolik (${res.status})`);
+    if (res.status === 404) throw new Error(t('Server topilmadi (404): sayt serverga ulanmagan'));
+    if (res.status >= 500) throw new Error(t("Server ishlamayapti ({0}). Birozdan keyin qayta urinib ko'ring", res.status));
+    throw new Error(t('Xatolik ({0})', res.status));
   }
   return data;
 }

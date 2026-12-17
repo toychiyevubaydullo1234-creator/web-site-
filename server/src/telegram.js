@@ -4,7 +4,7 @@ import { data, save, uid, today, isoDaysAgo, exclusive, sync } from './db.js';
 import { IS_VERCEL, keepAlive } from './runtime.js';
 import {
   STATUS, leaderboard, rankOf, attendanceStats, avgActivity, findAttendance, findActivity, coinsOnDate,
-  groupExams, examRank, studentExamResults, periodStats, activeRewards, availableCoins, studentProfile, childrenOf,
+  groupExams, examRank, studentExamResults, periodStats, activeRewards, availableCoins, studentProfile, childrenOf, paymentOf,
 } from './services.js';
 
 const API = 'https://api.telegram.org/bot';
@@ -45,6 +45,7 @@ const BLANK = '⁣';
 const SEP = '\n\n───────────\n\n';
 const WEEKDAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
 const MONTHS = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
+const monthName = (ym) => `${MONTHS[+ym.slice(5) - 1]} ${ym.slice(0, 4)}`;
 const wd = (iso) => WEEKDAYS[new Date(iso + 'T12:00:00').getDay()];
 const WD_SHORT = ['Ya', 'Du', 'Se', 'Cho', 'Pa', 'Ju', 'Sha'];
 const wdShort = (iso) => WD_SHORT[new Date(iso + 'T12:00:00').getDay()];
@@ -240,6 +241,18 @@ export function onExamResult(student, exam) {
   });
 }
 
+/** Oylik to'lov belgilandi. Admin adashib bosib, darrov bekor qilsa, xabar ketmaydi */
+export function onPayment(student, month) {
+  if (!data.settings.instantNotify) return;
+  debounce(`pay:${student.id}:${month}`, 6000, () => {
+    if (!paymentOf(student.id, month).paid) return;
+    notifyParents(student, [
+      "💳 <b>Oylik to'lov</b>", BLANK, header(student),
+      `✅ ${monthName(month)} oyi uchun to'lov qabul qilindi`,
+    ].join('\n'), 'payment');
+  });
+}
+
 export function onRedemption(student, redemption) {
   const map = {
     pending: ["🎁 <b>Sovg'a so'raldi</b>", "⏳ So'rov admin tasdig'ini kutmoqda."],
@@ -377,6 +390,7 @@ const SECTIONS = {
 
   [BTN.info]: (s) => {
     const p = studentProfile(s);
+    const pay = paymentOf(s.id);
     return [
       "📋 <b>Ma'lumot</b>", BLANK,
       `👤 O'quvchi: <b>${esc(p.name)}</b>`,
@@ -385,6 +399,7 @@ const SECTIONS = {
       p.teacherName ? `👨‍🏫 O'qituvchi: ${esc(p.teacherName)}${p.teacherPhone ? ` (${esc(p.teacherPhone)})` : ''}` : '',
       p.schedule ? `🕒 Dars vaqti: ${esc(p.schedule)}` : '',
       p.room ? `🚪 Xona: ${esc(p.room)}` : '',
+      `💳 ${monthName(pay.month)} to'lovi: <b>${pay.paid ? "✅ to'langan" : "🔴 to'lanmagan"}</b>`,
       `🔑 Login: <code>${esc(p.login)}</code>`,
       `📅 O'qishni boshlagan: ${fmtDate(p.createdAt)}`,
     ].filter(Boolean).join('\n');

@@ -7,11 +7,13 @@ import {
 } from './auth.js';
 import studentRoutes from './student-routes.js';
 import parentRoutes from './parent-routes.js';
+import paymentRoutes from './payments.js';
+import noticeRoutes from './notices.js';
 import accountRoutes, { createStudent, studentsWithoutPassword } from './accounts.js';
 import {
   groupStudents, leaderboard, rankOf, attendanceStats, avgActivity,
   findAttendance, findActivity, coinsOnDate, canAccessGroup, visibleGroups,
-  groupExams, availableCoins, parentsOf,
+  groupExams, availableCoins, parentsOf, paymentOf,
 } from './services.js';
 import * as tg from './telegram.js';
 
@@ -54,6 +56,7 @@ r.get('/auth/me', (req, res) => {
   res.json({ user: publicUser(req.user), botUsername });
 });
 
+r.use('/notices', noticeRoutes);
 r.use('/student', studentRoutes);
 r.use('/parent', parentRoutes);
 
@@ -61,6 +64,7 @@ r.use('/parent', parentRoutes);
 r.use(requireStaff);
 
 r.use('/accounts', accountRoutes);
+r.use('/payments', paymentRoutes);
 
 r.put('/auth/me', (req, res) => {
   const { name, newPassword } = req.body;
@@ -122,6 +126,8 @@ r.get('/dashboard', (req, res) => {
     top,
     recentCoins,
     bot: tg.botStatus(),
+    // To'lovni faqat admin ko'radi
+    payments: req.user.role === 'admin' ? { month: d.slice(0, 7), paid: students.filter((s) => paymentOf(s.id).paid).length, total: students.length } : null,
     pendingRedemptions: req.user.role === 'admin' ? data.redemptions.filter((x) => x.status === 'pending').length : 0,
     noPassword: req.user.role === 'admin' ? studentsWithoutPassword() : 0,
   });
@@ -293,11 +299,13 @@ r.post('/groups/:id/report', (req, res) => {
 
 /* ───────────────────────── O'quvchilar ───────────────────────── */
 
-const studentView = (s) => {
+/** user berilsa va u admin bo'lsa, joriy oy to'lovi ham qo'shiladi (o'qituvchiga ko'rsatilmaydi) */
+const studentView = (s, user) => {
   const g = data.groups.find((x) => x.id === s.groupId);
-  const { passwordHash, pwVersion, linkCode, ...rest } = s;
+  const { passwordHash, pwVersion, linkCode, noticesSeenAt, ...rest } = s;
   return {
     ...rest,
+    ...(user?.role === 'admin' && { payment: paymentOf(s.id) }),
     hasPassword: !!passwordHash,
     availableCoins: availableCoins(s),
     coins: s.coins || 0,
@@ -319,7 +327,7 @@ r.get('/students', (req, res) => {
   const gIds = new Set(visibleGroups(req.user).map((g) => g.id));
   let list = data.students.filter((s) => s.active !== false && gIds.has(s.groupId));
   if (req.query.groupId) list = list.filter((s) => s.groupId === req.query.groupId);
-  res.json(list.map(studentView).sort((a, b) => a.name.localeCompare(b.name)));
+  res.json(list.map((s) => studentView(s, req.user)).sort((a, b) => a.name.localeCompare(b.name)));
 });
 
 r.get('/students/:id', (req, res) => {
@@ -331,7 +339,7 @@ r.get('/students/:id', (req, res) => {
     .map((t) => ({ ...t, by: data.users.find((u) => u.id === t.teacherId)?.name }));
   const notifications = data.notifications.filter((n) => n.studentId === s.id).slice(0, 20);
   res.json({
-    ...studentView(s),
+    ...studentView(s, req.user),
     ...(req.user.role === 'admin' && { parentAccounts: parentsOf(s).map((u) => ({ id: u.id, name: u.name, login: u.username })) }),
     history: { attendance: att, activity: act, coins, notifications },
   });
@@ -532,7 +540,10 @@ r.put('/exams/:id/results', (req, res) => {
     if (!Number.isFinite(score) || score < 0 || score > e.maxScore) return bad(res, `Ball 0 dan ${e.maxScore} gacha bo'lsin`);
     const changed = e.results[s.id] !== score;
     e.results[s.id] = Math.round(score * 10) / 10;
-    if (changed) tg.onExamResult(s, e);
+    if (changed) {
+      e.resultAt = { ...e.resultAt, [s.id]: new Date().toISOString() }; // bildirishnoma vaqti
+      tg.onExamResult(s, e);
+    }
   }
   save();
   res.json(examView(e));

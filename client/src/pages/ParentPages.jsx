@@ -1,21 +1,24 @@
-import { useState } from 'react';
-import { Link, Outlet, useOutletContext } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import { CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, ClipboardCheck, Clock, Coins, Send, Star, Trophy, UsersRound, WifiOff } from 'lucide-react';
+import { t } from '../i18n';
 import { api } from '../api';
 import { firstName } from '../accounts';
 import { useAuth } from '../context';
-import { Avatar, Empty, STATUS, Skeleton, Stat, fmtDate, fmtDateLong, monthLabel, shiftDate, useFetch, weekdayShort } from '../components/ui';
-import { GroupCard, STATUS_ICON, useReturn } from './StudentPages';
+import { PaymentBanner } from '../components/Payment';
+import { Avatar, Empty, STATUS, STATUS_ICON, Skeleton, Stat, fmtDate, fmtDateLong, monthLabel, shiftDate, shiftMonth, useFetch, weekdayShort } from '../components/ui';
+import { GroupCard, useReturn } from './StudentPages';
 
-const STATUS_TEXT = { present: 'Darsga keldi', excused: STATUS.excused.label, absent: STATUS.absent.label };
-const WEEK = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
+const STATUS_TEXT = { present: t('Darsga keldi'), excused: STATUS.excused.label, absent: STATUS.absent.label };
+const DAYS = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh']; // guruh jadvali o'zbekcha yoziladi
+const WEEK = [1, 2, 3, 4, 5, 6, 7].map((n) => weekdayShort(`2024-01-0${n}`)); // dushanbadan boshlab
 
 /**
  * Guruh jadvaliga («Du / Cho / Ju · 14:00», «Toq kunlar 15:00») qaraganda shu kuni dars bormi.
  * Jadval erkin yoziladi: kunlari yo'q yoki «Du-Ju» kabi oraliq bo'lsa, bilib bo'lmaydi (null).
  */
 function lessonOn(schedule, date) {
-  const day = weekdayShort(date);
+  const day = DAYS[new Date(`${date}T12:00:00`).getDay()];
   if (/\btoq\b/i.test(schedule)) return ['Du', 'Ch', 'Ju'].includes(day);
   if (/\bjuft\b/i.test(schedule)) return ['Se', 'Pa', 'Sh'].includes(day);
   const days = schedule.match(/\b(du(sh)?|se(sh)?|ch(or?)?|pay?|ju(ma?)?|sh(an?)?|yak?|\w*shanba)\b/gi) || [];
@@ -24,7 +27,7 @@ function lessonOn(schedule, date) {
 }
 
 const LoadError = ({ error, retry }) => (
-  <div className="card"><Empty icon={WifiOff} title="Ma'lumot yuklanmadi" text={error} action={<button type="button" className="btn btn-primary" onClick={() => retry()}>Qayta urinish</button>} /></div>
+  <div className="card"><Empty icon={WifiOff} title={t("Ma'lumot yuklanmadi")} text={error} action={<button type="button" className="btn btn-primary" onClick={() => retry()}>{t('Qayta urinish')}</button>} /></div>
 );
 
 /* ───────────── Farzand tanlash ───────────── */
@@ -37,15 +40,18 @@ export function ParentCabinet() {
   const [picked, setPicked] = useState(() => localStorage.getItem('child'));
   const child = kids?.find((k) => k.id === picked) || kids?.[0];
   const pick = (id) => { localStorage.setItem('child', id); setPicked(id); };
+  const { pathname, state, key } = useLocation();
+  useEffect(() => { if (state?.child) pick(state.child); }, [key, state]); // bildirishnoma qaysi farzand haqida bo'lsa, o'sha ochiladi
 
   if (!kids) return error ? <LoadError error={error} retry={reload} /> : <Skeleton h={220} style={{ borderRadius: 22 }} />;
   if (!child) {
-    return <div className="card"><Empty icon={UsersRound} title="Farzandingiz hali ulanmagan" text="O'quv markaz administratoriga ayting: u hisobingizga farzandingizni biriktiradi." /></div>;
+    return <div className="card"><Empty icon={UsersRound} title={t('Farzandingiz hali ulanmagan')} text={t("O'quv markaz administratoriga ayting: u hisobingizga farzandingizni biriktiradi.")} /></div>;
   }
   return (
     <>
+      {pathname === '/' && kids.map((k) => <PaymentBanner key={k.id} payment={k.payment} name={kids.length > 1 ? k.name : ''} />)}
       {kids.length > 1 && (
-        <div className="chips kid-switch" role="group" aria-label="Farzandni tanlash">
+        <div className="chips kid-switch" role="group" aria-label={t('Farzandni tanlash')}>
           {kids.map((k) => (
             <button key={k.id} type="button" className={`chip ${k === child ? 'on' : ''}`} aria-pressed={k === child} onClick={() => pick(k.id)}>
               <Avatar name={k.name} size="sm" />{firstName(k.name)}
@@ -63,7 +69,7 @@ export function ParentCabinet() {
 const Mark = ({ status }) => <i className={`mark ${status}`}>{STATUS_ICON[status]}</i>;
 
 const Score = ({ value }) => (
-  <span className="score" title="Darsdagi faollik"><Star size={15} fill="currentColor" /><span className="sr-only">Faollik: </span>{value}/5</span>
+  <span className="score" title={t('Darsdagi faollik')}><Star size={15} fill="currentColor" /><span className="sr-only">{t('Faollik:')} </span>{value}/5</span>
 );
 
 const Line = ({ mark, title, note, end }) => (
@@ -71,8 +77,8 @@ const Line = ({ mark, title, note, end }) => (
 );
 
 function dayLabel(date, today) {
-  if (date === today) return 'Bugun';
-  if (date === shiftDate(today, -1)) return 'Kecha';
+  if (date === today) return t('Bugun');
+  if (date === shiftDate(today, -1)) return t('Kecha');
   return fmtDateLong(date);
 }
 
@@ -84,16 +90,16 @@ function Day({ day, today }) {
       {(day.status || day.score) && (
         <Line
           mark={day.status ? <Mark status={day.status} /> : <i className="mark blue"><Star size={16} /></i>}
-          title={STATUS_TEXT[day.status] || 'Darsdagi faollik'} note={day.note} end={day.score && <Score value={day.score} />}
+          title={STATUS_TEXT[day.status] || t('Darsdagi faollik')} note={day.note} end={day.score && <Score value={day.score} />}
         />
       )}
       {day.exams.map((e) => (
-        <Line key={e.id} mark={<i className="mark blue"><ClipboardCheck size={17} /></i>} title={e.title} note={`Imtihon${e.rank ? ` · ${e.rank}-o'rin` : ''}`}
+        <Line key={e.id} mark={<i className="mark blue"><ClipboardCheck size={17} /></i>} title={e.title} note={t('Imtihon{0}', e.rank ? ' · ' + t("{0}-o'rin", e.rank) : '')}
           end={<b className="num">{e.score}<small>/{e.maxScore}</small></b>} />
       ))}
-      {day.coins.map((t) => (
-        <Line key={t.id} mark={<i className="mark coin"><Coins size={17} /></i>} title={t.reason || (t.amount > 0 ? "Coin qo'shildi" : 'Coin ayirildi')}
-          end={<b className={`num ${t.amount > 0 ? 'up' : 'down'}`}>{t.amount > 0 ? '+' : '−'}{Math.abs(t.amount)}</b>} />
+      {day.coins.map((c) => (
+        <Line key={c.id} mark={<i className="mark coin"><Coins size={17} /></i>} title={t(c.reason) || (c.amount > 0 ? t("Coin qo'shildi") : t('Coin ayirildi'))}
+          end={<b className={`num ${c.amount > 0 ? 'up' : 'down'}`}>{c.amount > 0 ? '+' : '−'}{Math.abs(c.amount)}</b>} />
       ))}
     </section>
   );
@@ -120,65 +126,65 @@ export function ParentHome() {
   return (
     <>
       <section className="hero kid">
-        <p>Assalomu alaykum, {firstName(user.name)}!</p>
+        <p>{t('Assalomu alaykum, {0}!', firstName(user.name))}</p>
         <div className="kid-who">
           <Avatar name={p.name} size="lg" />
-          <div><h1>{p.name}</h1><span>{p.groupName || 'Guruhsiz'}</span></div>
+          <div><h1>{p.name}</h1><span>{p.groupName || t('Guruhsiz')}</span></div>
         </div>
         <div className="kid-today">
           {isNow ? <Mark status={isNow} /> : <i className="mark blue">{off ? <CalendarDays size={20} /> : <Clock size={20} />}</i>}
           <div>
-            <b>Bugun {isNow ? STATUS_TEXT[isNow].toLowerCase() : off ? "dars yo'q" : 'hali belgilanmagan'}</b>
-            <span>{isNow ? now.note || fmtDateLong(today) : last ? `Oxirgi dars: ${fmtDate(last.date)}, ${STATUS[last.status].label.toLowerCase()}` : fmtDateLong(today)}</span>
+            <b>{t('Bugun {0}', isNow ? STATUS_TEXT[isNow].toLowerCase() : off ? t("dars yo'q") : t('hali belgilanmagan'))}</b>
+            <span>{isNow ? now.note || fmtDateLong(today) : last ? t('Oxirgi dars: {0}, {1}', fmtDate(last.date), STATUS[last.status].label.toLowerCase()) : fmtDateLong(today)}</span>
           </div>
           {now?.score && <Score value={now.score} />}
         </div>
       </section>
 
       <div className="grid grid-4 kid-stats">
-        <Link to="/attendance"><Stat icon={CalendarCheck} tone="primary" label="Davomat" value={data.attendance.rate != null ? `${data.attendance.rate}%` : '—'} hint="Oxirgi 30 kun" /></Link>
-        <Link to="/attendance"><Stat icon={Star} tone="primary" label="Faollik" value={data.activityAvg != null ? `${data.activityAvg}/5` : '—'} hint="O'rtacha baho" /></Link>
-        <Link to="/rating"><Stat icon={Trophy} tone="primary" label="Reyting" value={data.rank ? `${data.rank}-o'rin` : '—'} hint={`${data.total} o'quvchi ichida`} /></Link>
-        <Link to="/rating"><Stat icon={Coins} tone="coin" label="Coinlar" value={data.coins} hint={`Shu oy +${data.month.coinsEarned}`} /></Link>
+        <Link to="/attendance"><Stat icon={CalendarCheck} tone="primary" label={t('Davomat')} value={data.attendance.rate != null ? `${data.attendance.rate}%` : '—'} hint={t('Oxirgi 30 kun')} /></Link>
+        <Link to="/attendance"><Stat icon={Star} tone="primary" label={t('Faollik')} value={data.activityAvg != null ? `${data.activityAvg}/5` : '—'} hint={t("O'rtacha baho")} /></Link>
+        <Link to="/rating"><Stat icon={Trophy} tone="primary" label={t('Reyting')} value={data.rank ? t("{0}-o'rin", data.rank) : '—'} hint={t("{0} o'quvchi ichida", data.total)} /></Link>
+        <Link to="/rating"><Stat icon={Coins} tone="coin" label={t('Coinlar')} value={data.coins} hint={t('Shu oy +{0}', data.month.coinsEarned)} /></Link>
       </div>
 
       {botUsername && !data.inBot && (
         <div className="card tg-card tg-promo">
           <span className="stat-icon tone-tg"><Send size={20} /></span>
           <div>
-            <b>Xabarlarni Telegramda ham oling</b>
-            <p>Davomat, coin yoki imtihon natijasi belgilansa, darhol xabar keladi. Botga ham shu login va parol bilan kirasiz.</p>
+            <b>{t('Xabarlarni Telegramda ham oling')}</b>
+            <p>{t('Davomat, coin yoki imtihon natijasi belgilansa, darhol xabar keladi. Botga ham shu login va parol bilan kirasiz.')}</p>
           </div>
-          <a className="btn btn-tg" href={`https://t.me/${botUsername}`} target="_blank" rel="noreferrer">Botni ochish</a>
+          <a className="btn btn-tg" href={`https://t.me/${botUsername}`} target="_blank" rel="noreferrer">{t('Botni ochish')}</a>
         </div>
       )}
 
       <div className="grid grid-dash">
         <div className="card">
-          <div className="card-head"><div><h2>So'nggi darslar</h2></div><Link to="/attendance" className="link">Hammasi</Link></div>
+          <div className="card-head"><div><h2>{t("So'nggi darslar")}</h2></div><Link to="/attendance" className="link">{t('Hammasi')}</Link></div>
           <div className="card-body days">
-            {days.length ? days.slice(0, 4).map((d) => <Day key={d.date} day={d} today={today} />) : <p className="subtle">Hali dars belgilanmagan</p>}
+            {days.length ? days.slice(0, 4).map((d) => <Day key={d.date} day={d} today={today} />) : <p className="subtle">{t('Hali dars belgilanmagan')}</p>}
           </div>
         </div>
         <div className="stack-v kid-side">
           {data.upcoming.length > 0 && (
             <div className="card">
-              <div className="card-head"><div><h2>Yaqin imtihon</h2></div></div>
+              <div className="card-head"><div><h2>{t('Yaqin imtihon')}</h2></div></div>
               <div className="card-body days">
                 {data.upcoming.map((e) => <Line key={e.id} mark={<i className="mark blue"><ClipboardCheck size={17} /></i>} title={e.title} note={fmtDateLong(e.date)} />)}
               </div>
             </div>
           )}
-          <GroupCard title="Guruh va o'qituvchi" profile={p} phone />
+          <GroupCard title={t("Guruh va o'qituvchi")} profile={p} phone />
           {next && (
             <div className="card">
-              <div className="card-head"><div><h2>Keyingi sovg'a</h2></div></div>
+              <div className="card-head"><div><h2>{t("Keyingi sovg'a")}</h2></div></div>
               <div className="card-body next-reward">
                 <span aria-hidden>{next.emoji}</span>
                 <div>
                   <b>{next.title}</b>
                   <div className="progress light"><div style={{ width: `${Math.min(100, (data.availableCoins / next.cost) * 100)}%` }} /></div>
-                  <small>{next.cost} coindan {data.availableCoins} tasi yig'ildi</small>
+                  <small>{t("{0} coindan {1} tasi yig'ildi", next.cost, data.availableCoins)}</small>
                 </div>
               </div>
             </div>
@@ -190,12 +196,6 @@ export function ParentHome() {
 }
 
 /* ───────────── Davomat ───────────── */
-
-const shiftMonth = (month, n) => {
-  const [y, m] = month.split('-').map(Number);
-  const k = y * 12 + m - 1 + n;
-  return `${Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, '0')}`;
-};
 
 function Calendar({ month, days, today, onPick }) {
   const [y, m] = month.split('-').map(Number);
@@ -230,17 +230,17 @@ export function ParentAttendance() {
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     el?.animate([{ backgroundColor: 'var(--primary-soft)' }, { backgroundColor: 'transparent' }], { duration: 1600, easing: 'ease-in' });
   };
-  const totals = [['present', 'Keldi'], ['excused', 'Sababli'], ['absent', 'Sababsiz']];
+  const totals = [['present', t('Keldi')], ['excused', t('Sababli')], ['absent', t('Sababsiz')]];
 
   return (
     <>
-      <div className="page-head"><div><h1>Davomat</h1><p>{child.name}</p></div></div>
+      <div className="page-head"><div><h1>{t('Davomat')}</h1><p>{child.name}</p></div></div>
       <div className={`grid att-page ${loading ? 'busy' : ''}`}>
         <section className="card cal-card">
           <div className="cal-head">
-            <button type="button" className="icon-btn" disabled={data.month <= data.first} onClick={() => go(-1)} aria-label="Oldingi oy"><ChevronLeft size={20} /></button>
-            <div><h2>{monthLabel(data.month)}</h2><span>{data.days.length ? `Davomat ${data.rate}%` : 'Dars belgilanmagan'}</span></div>
-            <button type="button" className="icon-btn" disabled={data.month >= data.today.slice(0, 7)} onClick={() => go(1)} aria-label="Keyingi oy"><ChevronRight size={20} /></button>
+            <button type="button" className="icon-btn" disabled={data.month <= data.first} onClick={() => go(-1)} aria-label={t('Oldingi oy')}><ChevronLeft size={20} /></button>
+            <div><h2>{monthLabel(data.month)}</h2><span>{data.days.length ? t('Davomat {0}%', data.rate) : t('Dars belgilanmagan')}</span></div>
+            <button type="button" className="icon-btn" disabled={data.month >= data.today.slice(0, 7)} onClick={() => go(1)} aria-label={t('Keyingi oy')}><ChevronRight size={20} /></button>
           </div>
           <Calendar month={data.month} days={data.days} today={data.today} onPick={showDay} />
           <div className="cal-sum">
@@ -248,9 +248,9 @@ export function ParentAttendance() {
           </div>
         </section>
         <section className="card">
-          <div className="card-head"><div><h2>Darslar</h2></div></div>
+          <div className="card-head"><div><h2>{t('Darslar')}</h2></div></div>
           <div className="card-body days">
-            {data.days.length ? data.days.map((d) => <Day key={d.date} day={d} today={data.today} />) : <Empty icon={CalendarCheck} title="Bu oyda dars belgilanmagan" />}
+            {data.days.length ? data.days.map((d) => <Day key={d.date} day={d} today={data.today} />) : <Empty icon={CalendarCheck} title={t('Bu oyda dars belgilanmagan')} />}
           </div>
         </section>
       </div>

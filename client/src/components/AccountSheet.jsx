@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { AtSign, ChevronRight, GraduationCap, IdCard, KeyRound, LogOut, Pencil, Phone, ShieldAlert, Trash2, UsersRound } from 'lucide-react';
+import { t } from '../i18n';
 import { api, setToken } from '../api';
 import { useAuth, useToast } from '../context';
 import { ROLES, contextOf, isTouch, loginProblem, makePassword, passwordProblem, suggestLogin } from '../accounts';
@@ -15,7 +16,7 @@ const SWITCH = ['student', 'parent', 'teacher', 'admin'];
 function RoleSwitch({ role, onChange }) {
   return (
     <fieldset className="roles full" style={{ '--i': SWITCH.indexOf(role) }}>
-      <legend className="sr-only">Hisob turi</legend>
+      <legend className="sr-only">{t('Hisob turi')}</legend>
       {SWITCH.map((r) => {
         const { icon: Icon, short } = ROLES[r];
         return (
@@ -52,9 +53,9 @@ function CreateForm({ start, students, taken, onDirty, onClose, onCreated }) {
   const groupId = f.groupId || (groups.data?.length === 1 ? groups.data[0].id : '');
   const named = !!name.trim();
   const problems = {
-    childIds: role === 'parent' && !kids.length && 'Farzandini tanlang',
-    name: !named && 'Ism familiyani yozing',
-    groupId: role === 'student' && !groupId && 'Guruhni tanlang',
+    childIds: role === 'parent' && !kids.length && t('Farzandini tanlang'),
+    name: !named && t('Ism familiyani yozing'),
+    groupId: role === 'student' && !groupId && t('Guruhni tanlang'),
     login: (named || f.login) && loginProblem(login, taken),
     password: passwordProblem(f.password, role),
   };
@@ -82,45 +83,45 @@ function CreateForm({ start, students, taken, onDirty, onClose, onCreated }) {
 
   return (
     <form onSubmit={submit} noValidate>
-      <SheetHead title="Yangi hisob" onClose={onClose} />
+      <SheetHead title={t('Yangi hisob')} onClose={onClose} />
       <div className="modal-body fields two">
         <RoleSwitch role={role} onChange={(r) => set({ role: r, ...(!f.ownPassword && { password: makePassword(r) }) })} />
         {role === 'parent' && <ChildPicker students={students} value={f.childIds} onChange={(childIds) => set({ childIds })} error={tried && problems.childIds} />}
-        <Field label={role === 'parent' ? 'Ota-onaning ism familiyasi' : 'Ism familiya'} className={role === 'parent' ? '' : 'full'} error={tried && problems.name}>
+        <Field label={role === 'parent' ? t('Ota-onaning ism familiyasi') : t('Ism familiya')} className={role === 'parent' ? '' : 'full'} error={tried && problems.name}>
           <input name="name" className="input" value={name} onChange={(e) => set({ name: e.target.value })}
             placeholder={role === 'parent' ? 'Vali Valiyev' : 'Ali Valiyev'} maxLength={120} autoCapitalize="words" autoComplete="off" autoFocus={!isTouch && role !== 'parent'} />
         </Field>
         {role === 'student' && (groups.data?.length === 0 ? (
-          <p className="sheet-note warn full"><ShieldAlert size={18} /><span>O'quvchi guruhga qo'shiladi, hali guruh yo'q. <Link to="/groups" className="link">Avval guruh oching</Link></span></p>
+          <p className="sheet-note warn full"><ShieldAlert size={18} /><span>{t("O'quvchi guruhga qo'shiladi, hali guruh yo'q.")} <Link to="/groups" className="link">{t('Avval guruh oching')}</Link></span></p>
         ) : (
-          <Field label="Guruh" error={(tried && problems.groupId) || groups.error}>
+          <Field label={t('Guruh')} error={(tried && problems.groupId) || groups.error}>
             <select name="groupId" className="select" required value={groups.data ? groupId : ''} onChange={(e) => set({ groupId: e.target.value })}>
-              <option value="" disabled>{groups.loading ? 'Yuklanmoqda...' : 'Tanlang'}</option>
+              <option value="" disabled>{groups.loading ? t('Yuklanmoqda...') : t('Tanlang')}</option>
               {(groups.data || []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
             </select>
           </Field>
         ))}
         {role === 'teacher' && (
-          <Field label="Fan">
-            <input name="subject" className="input" value={f.subject} onChange={(e) => set({ subject: e.target.value })} placeholder="Ingliz tili" maxLength={60} autoComplete="off" />
+          <Field label={t('Fan')}>
+            <input name="subject" className="input" value={f.subject} onChange={(e) => set({ subject: e.target.value })} placeholder={t('Ingliz tili')} maxLength={60} autoComplete="off" />
           </Field>
         )}
-        <Field label="Telefon (ixtiyoriy)" className={role === 'admin' ? 'full' : ''}>
+        <Field label={t('Telefon (ixtiyoriy)')} className={role === 'admin' ? 'full' : ''}>
           <input name="phone" className="input" type="tel" value={phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+998 90 123 45 67" maxLength={30} autoComplete="off" />
         </Field>
 
-        <h3 className="fields-title full">Kirish ma'lumotlari</h3>
+        <h3 className="fields-title full">{t("Kirish ma'lumotlari")}</h3>
         <LoginField value={login} onChange={(v) => set({ login: v })} onBlur={() => !login && set({ login: null })} taken={taken} tried={tried && named} />
         <PasswordField value={f.password} onChange={(password, ready) => set({ password, ownPassword: !ready })} role={role} login={login} tried={tried}
-          hint="O'zingiz ham yozishingiz mumkin" />
+          hint={t("O'zingiz ham yozishingiz mumkin")} />
         {role === 'admin' && (
-          <p className="sheet-note warn full"><ShieldAlert size={18} /><span>Administrator hamma bo'limni ko'radi va hisoblarni boshqaradi. Faqat ishonchli odamga bering.</span></p>
+          <p className="sheet-note warn full"><ShieldAlert size={18} /><span>{t("Administrator hamma bo'limni ko'radi va hisoblarni boshqaradi. Faqat ishonchli odamga bering.")}</span></p>
         )}
       </div>
       <div className="modal-foot">
         {error && <p className="error-text" role="alert">{error}</p>}
-        <button type="button" className="btn btn-secondary btn-lg cancel" onClick={onClose}>Bekor qilish</button>
-        <button className="btn btn-primary btn-lg" disabled={busy}>{busy ? <span className="spinner" /> : 'Hisob yaratish'}</button>
+        <button type="button" className="btn btn-secondary btn-lg cancel" onClick={onClose}>{t('Bekor qilish')}</button>
+        <button className="btn btn-primary btn-lg" disabled={busy}>{busy ? <span className="spinner" /> : t('Hisob yaratish')}</button>
       </div>
     </form>
   );
@@ -135,28 +136,28 @@ function AccountView({ account: a, parents, open, onClose }) {
   const go = (step) => open({ id: a.id, do: step });
   const items = [
     ...(a.children || []).map((c) => ({ icon: GraduationCap, label: c.name, note: c.groupName, onClick: () => open({ id: c.id }) })),
-    ...parents.map((p) => ({ icon: UsersRound, label: p.name, note: 'Ota-onasi', onClick: () => open({ id: p.id }) })),
-    a.role === 'student' && !parents.length && { icon: UsersRound, label: 'Ota-onasiga hisob ochish', onClick: () => open({ new: 'parent', child: a.id }) },
-    { icon: KeyRound, label: a.self ? 'Parolni almashtirish' : a.hasPassword ? 'Yangi parol berish' : 'Parol berish', onClick: () => go('password') },
-    { icon: AtSign, label: 'Loginni almashtirish', onClick: () => go('login') },
+    ...parents.map((p) => ({ icon: UsersRound, label: p.name, note: t('Ota-onasi'), onClick: () => open({ id: p.id }) })),
+    a.role === 'student' && !parents.length && { icon: UsersRound, label: t('Ota-onasiga hisob ochish'), onClick: () => open({ new: 'parent', child: a.id }) },
+    { icon: KeyRound, label: a.self ? t('Parolni almashtirish') : a.hasPassword ? t('Yangi parol berish') : t('Parol berish'), onClick: () => go('password') },
+    { icon: AtSign, label: t('Loginni almashtirish'), onClick: () => go('login') },
     a.role === 'student'
-      ? { icon: IdCard, label: "O'quvchi kartasini ochish", onClick: () => nav('/students', { state: { open: a.id } }) }
-      : { icon: Pencil, label: "Ma'lumotlarni tahrirlash", onClick: () => go('edit') },
+      ? { icon: IdCard, label: t("O'quvchi kartasini ochish"), onClick: () => nav('/students', { state: { open: a.id } }) }
+      : { icon: Pencil, label: t("Ma'lumotlarni tahrirlash"), onClick: () => go('edit') },
     a.phone && { icon: Phone, label: a.phone, href: `tel:${a.phone.replace(/[^\d+]/g, '')}` },
     a.self
-      ? { icon: LogOut, label: 'Hisobdan chiqish', danger: true, onClick: askLogout }
-      : { icon: Trash2, label: "Hisobni o'chirish", danger: true, onClick: () => go('delete') },
+      ? { icon: LogOut, label: t('Hisobdan chiqish'), danger: true, onClick: askLogout }
+      : { icon: Trash2, label: t("Hisobni o'chirish"), danger: true, onClick: () => go('delete') },
   ].filter(Boolean);
   return (
     <>
       <SheetHead
         lead={<Avatar name={a.name} size="lg" />} title={a.name} onClose={onClose}
-        subtitle={<>{ROLES[a.role].label}{context && ` · ${context}`}{a.self && ' · Siz'}</>}
+        subtitle={<>{ROLES[a.role].label}{context && ` · ${context}`}{a.self && ' · ' + t('Siz')}</>}
       />
       <div className="modal-body">
         <AccessPanel login={a.login} hasPassword={a.hasPassword} />
-        {a.children?.length === 0 && <p className="sheet-note warn"><ShieldAlert size={18} /><span>Farzandi biriktirilmagan, paneli bo'sh turibdi. «Ma'lumotlarni tahrirlash» orqali biriktiring.</span></p>}
-        {a.hasPassword && !a.self && <p className="sheet-note">Parol shifrlangan, uni hech kim ko'ra olmaydi. Unutilsa, yangisini bering.</p>}
+        {a.children?.length === 0 && <p className="sheet-note warn"><ShieldAlert size={18} /><span>{t("Farzandi biriktirilmagan, paneli bo'sh turibdi. «Ma'lumotlarni tahrirlash» orqali biriktiring.")}</span></p>}
+        {a.hasPassword && !a.self && <p className="sheet-note">{t("Parol shifrlangan, uni hech kim ko'ra olmaydi. Unutilsa, yangisini bering.")}</p>}
         <div className="menu">
           {items.map(({ icon: Icon, label, note, danger, ...act }, i) => {
             const Tag = act.href ? 'a' : 'button';
@@ -189,21 +190,21 @@ function EditForm({ account, students, onBack, onClose, onSaved }) {
   };
   return (
     <form onSubmit={submit} noValidate>
-      <SheetHead title="Ma'lumotlarni tahrirlash" subtitle={ROLES[account.role].label} onBack={onBack} onClose={onClose} />
+      <SheetHead title={t("Ma'lumotlarni tahrirlash")} subtitle={ROLES[account.role].label} onBack={onBack} onClose={onClose} />
       <div className="modal-body fields">
-        {isParent && <ChildPicker students={students} value={f.childIds} onChange={(childIds) => setF((x) => ({ ...x, childIds }))} error={!f.childIds.length && 'Farzandini tanlang'} />}
-        <Field label="Ism familiya" error={!f.name.trim() && 'Ism familiyani yozing'}>
+        {isParent && <ChildPicker students={students} value={f.childIds} onChange={(childIds) => setF((x) => ({ ...x, childIds }))} error={!f.childIds.length && t('Farzandini tanlang')} />}
+        <Field label={t('Ism familiya')} error={!f.name.trim() && t('Ism familiyani yozing')}>
           <input name="name" className="input" value={f.name} onChange={set('name')} maxLength={120} autoCapitalize="words" autoComplete="off" autoFocus={!isTouch} />
         </Field>
         {account.role === 'teacher' && (
-          <Field label="Fan"><input className="input" value={f.subject} onChange={set('subject')} placeholder="Ingliz tili" maxLength={60} autoComplete="off" /></Field>
+          <Field label={t('Fan')}><input className="input" value={f.subject} onChange={set('subject')} placeholder={t('Ingliz tili')} maxLength={60} autoComplete="off" /></Field>
         )}
-        <Field label="Telefon"><input className="input" type="tel" value={f.phone} onChange={set('phone')} placeholder="+998 90 123 45 67" maxLength={30} autoComplete="off" /></Field>
+        <Field label={t('Telefon')}><input className="input" type="tel" value={f.phone} onChange={set('phone')} placeholder="+998 90 123 45 67" maxLength={30} autoComplete="off" /></Field>
       </div>
       <div className="modal-foot">
         {error && <p className="error-text" role="alert">{error}</p>}
-        <button type="button" className="btn btn-secondary btn-lg cancel" onClick={onBack}>Bekor qilish</button>
-        <button className="btn btn-primary btn-lg" disabled={busy}>{busy ? <span className="spinner" /> : 'Saqlash'}</button>
+        <button type="button" className="btn btn-secondary btn-lg cancel" onClick={onBack}>{t('Bekor qilish')}</button>
+        <button className="btn btn-primary btn-lg" disabled={busy}>{busy ? <span className="spinner" /> : t('Saqlash')}</button>
       </div>
     </form>
   );
@@ -219,21 +220,21 @@ function DeleteStep({ account: a, onBack, onClose, onDeleted }) {
   };
   return (
     <>
-      <SheetHead title="Hisobni o'chirasizmi?" onBack={onBack} onClose={onClose} />
+      <SheetHead title={t("Hisobni o'chirasizmi?")} onBack={onBack} onClose={onClose} />
       <div className="modal-body">
         <p>
           <b>{a.name}</b>{' '}
           {a.role === 'student'
-            ? "ro'yxatdan o'chadi, kabinetga kira olmaydi va ota-onasiga xabar bormaydi."
+            ? t("ro'yxatdan o'chadi, kabinetga kira olmaydi va ota-onasiga xabar bormaydi.")
             : a.role === 'parent'
-              ? "panelga kira olmaydi, Telegram botdan ham uziladi. Farzandining ma'lumotlari o'chmaydi."
-              : "endi tizimga kira olmaydi."}
-          {a.groupCount > 0 && ` ${a.groupCount} ta guruhi o'chmaydi, lekin o'qituvchisiz qoladi. Keyin boshqa o'qituvchi biriktirasiz.`}
+              ? t("panelga kira olmaydi, Telegram botdan ham uziladi. Farzandining ma'lumotlari o'chmaydi.")
+              : t('endi tizimga kira olmaydi.')}
+          {a.groupCount > 0 && ' ' + t("{0} ta guruhi o'chmaydi, lekin o'qituvchisiz qoladi. Keyin boshqa o'qituvchi biriktirasiz.", a.groupCount)}
         </p>
       </div>
       <div className="modal-foot">
-        <button type="button" className="btn btn-secondary btn-lg" onClick={onBack}>Bekor qilish</button>
-        <button type="button" className="btn btn-danger btn-lg" onClick={remove} disabled={busy}>{busy ? <span className="spinner" /> : "O'chirish"}</button>
+        <button type="button" className="btn btn-secondary btn-lg" onClick={onBack}>{t('Bekor qilish')}</button>
+        <button type="button" className="btn btn-danger btn-lg" onClick={remove} disabled={busy}>{busy ? <span className="spinner" /> : t("O'chirish")}</button>
       </div>
     </>
   );
@@ -274,22 +275,22 @@ export default function AccountSheet({ sheet, accounts, onSaved, onDeleted }) {
   } else if (sheet.create) {
     content = (
       <CreateForm key={sheet.key} start={again?.key === sheet.key ? again : { role: sheet.create, child: sheet.child }} students={students} taken={taken} onDirty={setDirty} onClose={sheet.close}
-        onCreated={(res) => issue({ ...res, title: 'Hisob tayyor' })} />
+        onCreated={(res) => issue({ ...res, title: t('Hisob tayyor') })} />
     );
   } else if (account) {
     if (sheet.step === 'login' || sheet.step === 'password') {
       content = <ChangeCredentials key={sheet.step} what={sheet.step} account={account} taken={taken} onSaved={issue} {...nav} />;
     } else if (sheet.step === 'edit' && account.role !== 'student') {
-      content = <EditForm account={account} students={students} onSaved={(res) => { save(res); toast.success("Ma'lumotlar saqlandi"); sheet.back(); }} {...nav} />;
+      content = <EditForm account={account} students={students} onSaved={(res) => { save(res); toast.success(t("Ma'lumotlar saqlandi")); sheet.back(); }} {...nav} />;
     } else if (sheet.step === 'delete' && !account.self) {
-      content = <DeleteStep account={account} onDeleted={(a) => { sheet.close(); onDeleted(a.id); toast.success("Hisob o'chirildi"); }} {...nav} />;
+      content = <DeleteStep account={account} onDeleted={(a) => { sheet.close(); onDeleted(a.id); toast.success(t("Hisob o'chirildi")); }} {...nav} />;
     } else {
       content = <AccountView account={account} parents={parentsOf(account.id)} open={sheet.open} onClose={sheet.close} />;
     }
   }
 
   return (
-    <Sheet open={open} onClose={sheet.close} label={done?.title || (sheet.create ? 'Yangi hisob' : account?.name)} dismissible={!done && !dirty}>
+    <Sheet open={open} onClose={sheet.close} label={done?.title || (sheet.create ? t('Yangi hisob') : account?.name)} dismissible={!done && !dirty}>
       {content}
     </Sheet>
   );

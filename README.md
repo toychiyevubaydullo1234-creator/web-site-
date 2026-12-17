@@ -8,6 +8,7 @@ React + Node.js asosidagi o'quv markaz boshqaruv tizimi: admin, o'qituvchi, ota-
 - Bosh sahifa: statistika, haftalik davomat grafigi, top o'quvchilar
 - **Hisoblar**: o'quvchi, ota-ona, o'qituvchi va admin hisobini qo'shish, login va parolni almashtirish, o'chirish; qidiruv va filtrlar
 - **Ota-onalar**: ota-ona hisoblari va ota-onasiga hali hisob ochilmagan o'quvchilar ro'yxati
+- **To'lovlar**: oy bo'yicha kim to'lagan, kim to'lamagan; «To'landi» bir bosishda belgilaydi, bekor qilsa bo'ladi. O'qituvchiga ko'rinmaydi
 - O'qituvchilar: guruhlari va o'quvchilari soni bilan ro'yxat
 - Guruhlar: yaratish, o'qituvchi biriktirish, rang, jadval, xona
 - O'quvchilar: qidiruv, filtr, saralash
@@ -32,12 +33,14 @@ React + Node.js asosidagi o'quv markaz boshqaruv tizimi: admin, o'qituvchi, ota-
 - Ota-ona hisobiga farzandi (yoki bir nechta farzandi) biriktiriladi. Ismi va telefoni o'quvchi kartasidan tayyor olinadi
 
 **Ota-ona paneli** (o'z login va paroli bilan, faqat ko'radi)
+- Eng tepada joriy oy to'lovi: yashil «Oylik to'langan» yoki qizil «Oylik to'lanmagan»
 - Bugun darsga keldimi, oxirgi darslar, o'qituvchi bilan bog'lanish
 - Davomat taqvimi: oy bo'yicha, har bir darsdagi faollik, coin va imtihon bilan
 - Imtihon natijalari, coinlar va guruhdagi reyting
 - Bir nechta farzandi bo'lsa, tepadan almashtiradi. Boshqa o'quvchilarning ma'lumoti berilmaydi (reytingda faqat ism va coin)
 
 **O'quvchi kabineti** (mobilga moslashgan)
+- Eng tepada joriy oy to'lovi (ota-onadagi kabi)
 - Coinlar, guruhdagi reyting, keyingi o'ringa qancha coin kerakligi
 - Davomat, faollik, coin tarixi, imtihon natijalari
 - Sovg'alar do'koni: coin yetarli bo'lsa sovg'a so'raydi
@@ -52,8 +55,12 @@ React + Node.js asosidagi o'quv markaz boshqaruv tizimi: admin, o'qituvchi, ota-
 **Telegram bot (ota-onalar uchun)**
 - /start → **login** → **parol**: ota-onaning o'z hisobi (hamma farzandi ulanadi) yoki farzandining logini (parol yozilgan xabar chatdan avtomatik o'chiriladi; 5 marta xato bo'lsa 10 daqiqa blok)
 - Menyu: 📅 Bugun · 🗓 Hafta · 📆 Oy · 🥇 Imtihonlar · 📊 Natijalar · 📈 Reyting · 📋 Ma'lumot · 🏆 Leaderboard · 🎁 Sovg'alar · ➕ Farzand qo'shish · 🚪 Chiqish
-- Real vaqtda xabar boradi: davomat, faollik, coin, imtihon natijasi, sovg'a
+- Real vaqtda xabar boradi: davomat, faollik, coin, imtihon natijasi, oylik to'lov, sovg'a
 - O'qituvchi tez-tez bosganda spam bo'lmasligi uchun xabarlar 5–6 soniya kutib, birlashtirib yuboriladi
+
+**Bildirishnomalar**: yuqoridagi qo'ng'iroqchada oxirgi 30 kun yangiliklari: davomat, coin, imtihon, to'lov, sovg'a. Ilova yopiq paytda telefonga faqat Telegram bot xabar yuboradi.
+
+**Tillar**: o'zbekcha, ruscha, inglizcha (yuqoridagi UZ / RU / EN tugmasi). Kodda matn o'zbekcha yoziladi: t('Saqlash'), tarjimasi client/src/i18n/ru.json va en.json da. Tarjimasi yo'q matnlarni npm run i18n --prefix client ko'rsatadi. Telegram bot o'zbekcha.
 
 **Dizayn**: logotip ranglarida (oq va ko'k), yorug' va qorong'i rejim, mobilga moslashgan.
 

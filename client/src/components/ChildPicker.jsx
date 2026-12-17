@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Plus, Search, X } from 'lucide-react';
+import { t } from '../i18n';
 import { searchKey } from '../accounts';
 import { Avatar } from './ui';
 
 const Person = ({ student: s }) => (
   <>
     <Avatar name={s.name} size="sm" />
-    <span><b>{s.name}</b><small>{s.groupName || 'Guruhsiz'}</small></span>
+    <span><b>{s.name}</b><small>{s.groupName || t('Guruhsiz')}</small></span>
   </>
 );
 
@@ -33,13 +34,13 @@ export default function ChildPicker({ students, value, onChange, error }) {
 
   return (
     <fieldset className={`kids full ${error ? 'bad' : ''}`}>
-      <legend>{picked.length > 1 ? 'Farzandlari' : 'Farzandi'}</legend>
+      <legend>{picked.length > 1 ? t('Farzandlari') : t('Farzandi')}</legend>
       {picked.length > 0 && (
         <ul className="kids-picked">
           {picked.map((s) => (
             <li key={s.id}>
               <Person student={s} />
-              <button type="button" className="icon-btn plain" onClick={() => onChange(picked.filter((x) => x !== s).map((x) => x.id))} aria-label={`${s.name}: olib tashlash`} title="Olib tashlash"><X size={18} /></button>
+              <button type="button" className="icon-btn plain" onClick={() => onChange(picked.filter((x) => x !== s).map((x) => x.id))} aria-label={t('{0}: olib tashlash', s.name)} title={t('Olib tashlash')}><X size={18} /></button>
             </li>
           ))}
         </ul>
@@ -49,15 +50,15 @@ export default function ChildPicker({ students, value, onChange, error }) {
           <div className="input-icon">
             <Search size={18} />
             <input name="childIds" className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
-              placeholder="O'quvchining ismi" aria-label="O'quvchi qidirish" autoComplete="off" />
+              placeholder={t("O'quvchining ismi")} aria-label={t("O'quvchi qidirish")} autoComplete="off" />
           </div>
           <div className="kids-list">
             {found.map((s) => <button key={s.id} type="button" onClick={() => add(s.id)}><Person student={s} /><Plus size={18} /></button>)}
-            {!found.length && <p>{students.length ? "Bunday o'quvchi topilmadi" : "Hali o'quvchi yo'q"}</p>}
+            {!found.length && <p>{students.length ? t("Bunday o'quvchi topilmadi") : t("Hali o'quvchi yo'q")}</p>}
           </div>
         </div>
       ) : (
-        <button type="button" className="kids-more" onClick={() => setMore(true)}><Plus size={17} />Yana farzand qo'shish</button>
+        <button type="button" className="kids-more" onClick={() => setMore(true)}><Plus size={17} />{t("Yana farzand qo'shish")}</button>
       )}
       {error && <span className="hint" role="alert">{error}</span>}
     </fieldset>

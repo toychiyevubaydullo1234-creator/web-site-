@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { today } from './db.js';
 import { requireParent } from './auth.js';
-import { childrenOf, studentExamResults } from './services.js';
+import { childrenOf, paymentOf, studentExamResults } from './services.js';
 import { attendanceMonth, groupRating, overview, recentDays } from './cabinet.js';
 
 /** Ota-ona paneli: faqat o'z farzandlarining ma'lumotlarini ko'radi, hech narsani o'zgartirmaydi */
@@ -9,7 +9,7 @@ const r = Router();
 r.use(requireParent);
 
 r.get('/children', (req, res) => {
-  res.json(childrenOf(req.user).map(({ id, name }) => ({ id, name })));
+  res.json(childrenOf(req.user).map(({ id, name }) => ({ id, name, payment: paymentOf(id) })));
 });
 
 r.param('id', (req, res, next, id) => {

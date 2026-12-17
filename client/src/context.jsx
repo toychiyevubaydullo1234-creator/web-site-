@@ -72,7 +72,7 @@ export function ToastProvider({ children }) {
   const push = useCallback((message, type = 'success') => {
     const id = ++idRef.current;
     setItems((x) => [...x.slice(-3), { id, message, type }]);
-    setTimeout(() => setItems((x) => x.filter((t) => t.id !== id)), 3800);
+    setTimeout(() => setItems((x) => x.filter((i) => i.id !== id)), 3800);
   }, []);
   const api = useMemo(() => ({
     success: (m) => push(m, 'success'),
@@ -84,12 +84,12 @@ export function ToastProvider({ children }) {
     <ToastCtx.Provider value={api}>
       {children}
       <div className="toasts" role="status" aria-live="polite">
-        {items.map((t) => {
-          const Icon = icons[t.type];
+        {items.map((i) => {
+          const Icon = icons[i.type];
           return (
-            <div key={t.id} className={`toast ${t.type}`}>
+            <div key={i.id} className={`toast ${i.type}`}>
               <span className="t-ico"><Icon size={16} /></span>
-              <span>{t.message}</span>
+              <span>{i.message}</span>
             </div>
           );
         })}

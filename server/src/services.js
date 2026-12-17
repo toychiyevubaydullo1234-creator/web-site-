@@ -1,4 +1,4 @@
-import { data, isoDaysAgo } from './db.js';
+import { data, isoDaysAgo, today } from './db.js';
 
 export const STATUS = {
   present: { label: 'Keldi', emoji: '✅' },
@@ -73,6 +73,18 @@ export const childrenOf = (user) =>
 /** O'quvchining ota-ona hisoblari (onasi va otasida alohida bo'lishi mumkin) */
 export const parentsOf = (student) =>
   data.users.filter((u) => u.role === 'parent' && u.active !== false && (u.childIds || []).includes(student.id));
+
+/* ───────────── Oylik to'lov ───────────── */
+
+export const isMonth = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m || '');
+
+/** Bitta o'quvchining bitta oyi uchun bitta yozuv (payments.js) */
+export const paymentId = (studentId, month) => `${studentId}:${month}`;
+
+export function paymentOf(studentId, month = today().slice(0, 7)) {
+  const p = data.payments.find((x) => x.id === paymentId(studentId, month));
+  return { month, paid: !!p, paidAt: p?.paidAt || null };
+}
 
 /* ───────────── Imtihonlar ───────────── */
 

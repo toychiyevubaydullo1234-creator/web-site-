@@ -47,7 +47,7 @@ export const clearFails = (key) => dropFail(key);
 
 export function publicUser(u) {
   if (!u) return null;
-  const { passwordHash, pwVersion, ...rest } = u;
+  const { passwordHash, pwVersion, noticesSeenAt, ...rest } = u;
   return rest;
 }
 

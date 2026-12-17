@@ -24,7 +24,7 @@ export const remote = !!DB_URL;
 
 const COLLECTIONS = [
   'users', 'groups', 'students', 'attendance', 'activity', 'coinTx', 'notifications',
-  'exams', 'rewards', 'redemptions', 'botSessions', 'authFails',
+  'exams', 'rewards', 'redemptions', 'payments', 'botSessions', 'authFails',
 ];
 
 const EMPTY = () => ({

@@ -4,6 +4,7 @@ import {
   ArrowLeft, ChevronLeft, ChevronRight, Star, Send, UserPlus, Pencil, CheckCheck, Trophy,
   CalendarDays, ClipboardList, Clock, MapPin, Plus, Users, Coins as CoinsIcon, FileText,
 } from 'lucide-react';
+import { t } from '../i18n';
 import { api } from '../api';
 import { useAuth, useToast } from '../context';
 import {
@@ -13,13 +14,14 @@ import { GroupForm, StudentForm } from '../components/Forms';
 import StudentDrawer from '../components/StudentDrawer';
 import Exams from '../components/Exams';
 
+// Bazaga o'zbekcha yoziladi, ekranda tarjimasi chiqadi
 const REASONS_PLUS = ["Uy vazifasi a'lo", 'Darsda faol', 'Test natijasi', 'Yordam berdi', 'Ijodiy ish'];
 const REASONS_MINUS = ['Kechikdi', "Uy vazifasi yo'q", 'Intizom', 'Telefon'];
 
 /* ───────────── Attendance segmented control ───────────── */
 function AttendanceSeg({ value, onChange, disabled }) {
   return (
-    <div className="att-seg" role="radiogroup" aria-label="Davomat">
+    <div className="att-seg" role="radiogroup" aria-label={t('Davomat')}>
       {Object.entries(STATUS).map(([k, s]) => (
         <button
           key={k} type="button" role="radio" aria-checked={value === k} disabled={disabled}
@@ -36,9 +38,9 @@ function AttendanceSeg({ value, onChange, disabled }) {
 
 function Stars({ value, onChange, disabled }) {
   return (
-    <div className="stars" style={disabled ? { opacity: .35, pointerEvents: 'none' } : undefined} aria-label="Darsdagi faollik">
+    <div className="stars" style={disabled ? { opacity: .35, pointerEvents: 'none' } : undefined} aria-label={t('Darsdagi faollik')}>
       {[1, 2, 3, 4, 5].map((n) => (
-        <button key={n} type="button" className={`star ${value >= n ? 'on' : ''}`} onClick={() => onChange(value === n ? null : n)} aria-label={`${n} baho`}>
+        <button key={n} type="button" className={`star ${value >= n ? 'on' : ''}`} onClick={() => onChange(value === n ? null : n)} aria-label={t('{0} baho', n)}>
           <Star size={19} />
         </button>
       ))}
@@ -63,11 +65,11 @@ function CoinModal({ student, onClose, onSubmit }) {
   const reasons = amount < 0 ? REASONS_MINUS : REASONS_PLUS;
   return (
     <Modal
-      open={!!student} onClose={onClose} title="Coin berish / ayirish" subtitle={student?.name}
+      open={!!student} onClose={onClose} title={t('Coin berish / ayirish')} subtitle={student?.name}
       footer={<>
-        <button className="btn btn-secondary" onClick={onClose}>Bekor qilish</button>
+        <button className="btn btn-secondary" onClick={onClose}>{t('Bekor qilish')}</button>
         <button className="btn btn-primary" onClick={submit} disabled={saving || !Number(amount)}>
-          {saving ? <span className="spinner" /> : <>{amount > 0 ? '+' : ''}{amount || 0} coin</>}
+          {saving ? <span className="spinner" /> : <>{t('{0}{1} coin', amount > 0 ? '+' : '', amount || 0)}</>}
         </button>
       </>}
     >
@@ -79,15 +81,15 @@ function CoinModal({ student, onClose, onSubmit }) {
               onClick={() => setAmount(n)}>{n > 0 ? '+' : ''}{n}</button>
           ))}
         </div>
-        <Field label="Miqdor" hint="Manfiy son kiritsangiz coin ayiriladi">
+        <Field label={t('Miqdor')} hint={t('Manfiy son kiritsangiz coin ayiriladi')}>
           <input className="input num" type="number" value={amount} onChange={(e) => setAmount(e.target.value === '' ? '' : Number(e.target.value))} min={-1000} max={1000} />
         </Field>
-        <Field label="Sabab">
-          <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Masalan: Uy vazifasi a'lo" maxLength={120} />
+        <Field label={t('Sabab')}>
+          <input className="input" value={t(reason)} onChange={(e) => setReason(e.target.value)} placeholder={t("Masalan: Uy vazifasi a'lo")} maxLength={120} />
         </Field>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           {reasons.map((r) => (
-            <button type="button" key={r} className={`badge ${reason === r ? 'primary' : ''}`} style={{ border: 0, cursor: 'pointer', height: 28 }} onClick={() => setReason(r)}>{r}</button>
+            <button type="button" key={r} className={`badge ${reason === r ? 'primary' : ''}`} style={{ border: 0, cursor: 'pointer', height: 28 }} onClick={() => setReason(r)}>{t(r)}</button>
           ))}
         </div>
       </form>
@@ -142,7 +144,7 @@ function Journal({ groupId, onOpenStudent, onAddStudent, refreshKey, onDataChang
   const markAll = async () => {
     try {
       const res = await api.post(`/groups/${groupId}/attendance/bulk`, { date, status: 'present', onlyEmpty: true });
-      toast.success(res.changed ? `${res.changed} ta o'quvchi "Keldi" deb belgilandi` : 'Barcha belgilangan');
+      toast.success(res.changed ? t("{0} ta o'quvchi \"Keldi\" deb belgilandi", res.changed) : t('Barcha belgilangan'));
       load();
     } catch (e) { toast.error(e.message); }
   };
@@ -151,8 +153,8 @@ function Journal({ groupId, onOpenStudent, onAddStudent, refreshKey, onDataChang
     setSending(true);
     try {
       const res = await api.post(`/groups/${groupId}/report`, { date });
-      if (res.messages) toast.info(`Hisobot ${res.students} ta o'quvchining ota-onasiga yuborildi`);
-      else toast.error("Hech bir o'quvchiga ota-ona ulanmagan");
+      if (res.messages) toast.info(t("Hisobot {0} ta o'quvchining ota-onasiga yuborildi", res.students));
+      else toast.error(t("Hech bir o'quvchiga ota-ona ulanmagan"));
     } catch (e) { toast.error(e.message); }
     finally { setSending(false); }
   };
@@ -178,34 +180,34 @@ function Journal({ groupId, onOpenStudent, onAddStudent, refreshKey, onDataChang
     <div className="card" style={{ overflow: 'hidden' }}>
       <div className="journal-head">
         <div className="date-nav">
-          <button className="icon-btn plain sm" onClick={() => setDate(shiftDate(date, -1))} aria-label="Oldingi kun"><ChevronLeft size={17} /></button>
-          <input type="date" value={date} max={todayISO()} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Sana" />
-          <button className="icon-btn plain sm" onClick={() => setDate(shiftDate(date, 1))} disabled={date >= todayISO()} aria-label="Keyingi kun"><ChevronRight size={17} /></button>
+          <button className="icon-btn plain sm" onClick={() => setDate(shiftDate(date, -1))} aria-label={t('Oldingi kun')}><ChevronLeft size={17} /></button>
+          <input type="date" value={date} max={todayISO()} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label={t('Sana')} />
+          <button className="icon-btn plain sm" onClick={() => setDate(shiftDate(date, 1))} disabled={date >= todayISO()} aria-label={t('Keyingi kun')}><ChevronRight size={17} /></button>
         </div>
         <div>
           <div style={{ fontWeight: 750 }}>{fmtDateLong(date)}</div>
-          {date !== todayISO() && <button className="link" style={{ border: 0, background: 'none', padding: 0, fontSize: 12.5 }} onClick={() => setDate(todayISO())}>Bugunga qaytish</button>}
+          {date !== todayISO() && <button className="link" style={{ border: 0, background: 'none', padding: 0, fontSize: 12.5 }} onClick={() => setDate(todayISO())}>{t('Bugunga qaytish')}</button>}
         </div>
         <div className="journal-summary">
           <span className="badge present"><span className="dot" />{summary.present}</span>
           <span className="badge excused"><span className="dot" />{summary.excused}</span>
           <span className="badge absent"><span className="dot" />{summary.absent}</span>
-          {summary.empty > 0 && <span className="badge">{summary.empty} belgilanmagan</span>}
+          {summary.empty > 0 && <span className="badge">{t('{0} belgilanmagan', summary.empty)}</span>}
         </div>
         <div className="row" style={{ gap: 8 }}>
-          <button className="btn btn-secondary btn-sm" onClick={markAll} disabled={!summary.empty || isFuture}><CheckCheck size={15} />Barchasi keldi</button>
-          <button className="btn btn-tg btn-sm" onClick={sendReport} disabled={sending}>{sending ? <span className="spinner" /> : <Send size={15} />}Hisobot yuborish</button>
+          <button className="btn btn-secondary btn-sm" onClick={markAll} disabled={!summary.empty || isFuture}><CheckCheck size={15} />{t('Barchasi keldi')}</button>
+          <button className="btn btn-tg btn-sm" onClick={sendReport} disabled={sending}>{sending ? <span className="spinner" /> : <Send size={15} />}{t('Hisobot yuborish')}</button>
         </div>
       </div>
 
       {!data ? (
         <div style={{ padding: 20 }} className="stack-v">{[0, 1, 2, 3].map((i) => <Skeleton key={i} h={48} />)}</div>
       ) : data.rows.length === 0 ? (
-        <Empty icon={Users} title="Guruhda o'quvchi yo'q" text="Birinchi o'quvchini qo'shing — ota-onasi uchun Telegram kodi avtomatik yaratiladi."
-          action={<button className="btn btn-primary" onClick={onAddStudent}><UserPlus size={16} />O'quvchi qo'shish</button>} />
+        <Empty icon={Users} title={t("Guruhda o'quvchi yo'q")} text={t("Birinchi o'quvchini qo'shing — ota-onasi uchun Telegram kodi avtomatik yaratiladi.")}
+          action={<button className="btn btn-primary" onClick={onAddStudent}><UserPlus size={16} />{t("O'quvchi qo'shish")}</button>} />
       ) : (
         <>
-          <div className="journal-cols"><span>O'quvchi</span><span>Davomat</span><span>Darsdagi faollik</span><span style={{ textAlign: 'right' }}>Coinlar</span></div>
+          <div className="journal-cols"><span>{t("O'quvchi")}</span><span>{t('Davomat')}</span><span>{t('Darsdagi faollik')}</span><span style={{ textAlign: 'right' }}>{t('Coinlar')}</span></div>
           {data.rows.map((r) => {
             const rank = ranks[r.id];
             return (
@@ -215,23 +217,23 @@ function Journal({ groupId, onOpenStudent, onAddStudent, refreshKey, onDataChang
                   <div style={{ minWidth: 0 }}>
                     <div className="pname">{r.name}</div>
                     <div className="psub row" style={{ gap: 8 }}>
-                      <span>{rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : '🏅'} {rank}-o'rin</span>
+                      <span>{t("{0} {1}-o'rin", rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : '🏅', rank)}</span>
                       {r.parentsCount > 0
-                        ? <span style={{ color: 'var(--tg)' }} className="row" title="Ota-ona Telegramga ulangan"><Send size={12} style={{ marginRight: 3 }} />ulangan</span>
-                        : <span className="subtle">· bot ulanmagan</span>}
+                        ? <span style={{ color: 'var(--tg)' }} className="row" title={t('Ota-ona Telegramga ulangan')}><Send size={12} style={{ marginRight: 3 }} />{t('ulangan')}</span>
+                        : <span className="subtle">{t('· bot ulanmagan')}</span>}
                     </div>
                   </div>
                 </button>
                 <AttendanceSeg value={r.attendance} disabled={isFuture} onChange={(st) => setAttendance(r, st)} />
                 <Stars value={r.activity} disabled={r.attendance === 'absent' || r.attendance === 'excused'} onChange={(sc) => setActivity(r, sc)} />
                 <div className="coin-ctrl">
-                  <button className="coin-btn minus" onClick={() => giveCoins(r, -1)} aria-label="1 coin ayirish">−1</button>
-                  <button className="coin-btn plus" onClick={() => giveCoins(r, 1)} aria-label="1 coin qo'shish">+1</button>
-                  <button className="coin-btn plus" onClick={() => giveCoins(r, 5)} aria-label="5 coin qo'shish">+5</button>
-                  <button className="coin-btn" onClick={() => setCoinFor(r)} aria-label="Boshqa miqdor" title="Sabab bilan"><Plus size={14} /></button>
+                  <button className="coin-btn minus" onClick={() => giveCoins(r, -1)} aria-label={t('1 coin ayirish')}>−1</button>
+                  <button className="coin-btn plus" onClick={() => giveCoins(r, 1)} aria-label={t("1 coin qo'shish")}>+1</button>
+                  <button className="coin-btn plus" onClick={() => giveCoins(r, 5)} aria-label={t("5 coin qo'shish")}>+5</button>
+                  <button className="coin-btn" onClick={() => setCoinFor(r)} aria-label={t('Boshqa miqdor')} title={t('Sabab bilan')}><Plus size={14} /></button>
                   <div className="coin-total" style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
                     <span key={pulse[r.id] || 0} className={pulse[r.id] ? 'pop' : ''}><Coin value={r.coins} /></span>
-                    {r.coinsToday !== 0 && <span className={`coin-delta ${r.coinsToday > 0 ? 'up' : 'down'}`}>{r.coinsToday > 0 ? '+' : ''}{r.coinsToday} bugun</span>}
+                    {r.coinsToday !== 0 && <span className={`coin-delta ${r.coinsToday > 0 ? 'up' : 'down'}`}>{t('{0}{1} bugun', r.coinsToday > 0 ? '+' : '', r.coinsToday)}</span>}
                   </div>
                 </div>
               </div>
@@ -248,7 +250,7 @@ function Journal({ groupId, onOpenStudent, onAddStudent, refreshKey, onDataChang
 function Leaderboard({ groupId, onOpenStudent, refreshKey }) {
   const { data } = useFetch(() => api.get(`/groups/${groupId}/leaderboard`), [groupId, refreshKey]);
   if (!data) return <div className="card" style={{ padding: 20 }}><Skeleton h={300} /></div>;
-  if (!data.length) return <div className="card"><Empty icon={Trophy} title="Reyting bo'sh" text="Guruhga o'quvchi qo'shing va coin bering" /></div>;
+  if (!data.length) return <div className="card"><Empty icon={Trophy} title={t("Reyting bo'sh")} text={t("Guruhga o'quvchi qo'shing va coin bering")} /></div>;
   const max = Math.max(1, ...data.map((r) => r.coins));
   const podium = [data[1], data[0], data[2]];
   return (
@@ -266,7 +268,7 @@ function Leaderboard({ groupId, onOpenStudent, refreshKey }) {
       </div>
       <div className="table-wrap" style={{ borderTop: '1px solid var(--border)' }}>
         <table className="table">
-          <thead><tr><th style={{ width: 60 }}>O'rin</th><th>O'quvchi</th><th>Coinlar</th><th className="hide-sm">Davomat</th><th className="hide-sm">Faollik</th></tr></thead>
+          <thead><tr><th style={{ width: 60 }}>{t("O'rin")}</th><th>{t("O'quvchi")}</th><th>{t('Coinlar')}</th><th className="hide-sm">{t('Davomat')}</th><th className="hide-sm">{t('Faollik')}</th></tr></thead>
           <tbody>
             {data.map((r) => (
               <tr key={r.id} className="clickable" onClick={() => onOpenStudent(r.id)}>
@@ -303,24 +305,24 @@ function History({ groupId, onOpenStudent, refreshKey }) {
     <div className="card" style={{ overflow: 'hidden' }}>
       <div className="journal-head">
         <div className="date-nav">
-          <button className="icon-btn plain sm" onClick={() => shiftMonth(-1)} aria-label="Oldingi oy"><ChevronLeft size={17} /></button>
+          <button className="icon-btn plain sm" onClick={() => shiftMonth(-1)} aria-label={t('Oldingi oy')}><ChevronLeft size={17} /></button>
           <span style={{ fontWeight: 750, padding: '0 8px', minWidth: 120, textAlign: 'center' }}>{monthLabel(month)}</span>
-          <button className="icon-btn plain sm" onClick={() => shiftMonth(1)} disabled={month >= todayISO().slice(0, 7)} aria-label="Keyingi oy"><ChevronRight size={17} /></button>
+          <button className="icon-btn plain sm" onClick={() => shiftMonth(1)} disabled={month >= todayISO().slice(0, 7)} aria-label={t('Keyingi oy')}><ChevronRight size={17} /></button>
         </div>
         <div className="legend" style={{ marginLeft: 'auto' }}>
-          <span><i style={{ background: 'var(--present-solid)' }} />Keldi</span>
-          <span><i style={{ background: 'var(--excused-solid)' }} />Sababli</span>
-          <span><i style={{ background: 'var(--absent-solid)' }} />Sababsiz</span>
+          <span><i style={{ background: 'var(--present-solid)' }} />{t('Keldi')}</span>
+          <span><i style={{ background: 'var(--excused-solid)' }} />{t('Sababli')}</span>
+          <span><i style={{ background: 'var(--absent-solid)' }} />{t('Sababsiz')}</span>
         </div>
       </div>
       {!data ? <div style={{ padding: 20 }}><Skeleton h={240} /></div> : data.dates.length === 0 ? (
-        <Empty icon={CalendarDays} title="Bu oyda davomat yo'q" text="Dars jurnalida davomat belgilang" />
+        <Empty icon={CalendarDays} title={t("Bu oyda davomat yo'q")} text={t('Dars jurnalida davomat belgilang')} />
       ) : (
         <div className="table-wrap">
           <table className="table matrix">
             <thead>
               <tr>
-                <th>O'quvchi</th>
+                <th>{t("O'quvchi")}</th>
                 {data.dates.map((d) => <th key={d}>{+d.slice(8)}</th>)}
                 <th style={{ color: 'var(--present)' }}>✓</th><th style={{ color: 'var(--excused)' }}>S</th><th style={{ color: 'var(--absent)' }}>✕</th>
               </tr>
@@ -358,21 +360,21 @@ export default function GroupDetail() {
 
   const bump = () => setRefreshKey((k) => k + 1);
 
-  if (error) return <div className="card"><Empty icon={ClipboardList} title="Guruh topilmadi" action={<Link to="/groups" className="btn btn-secondary">Guruhlarga qaytish</Link>} /></div>;
+  if (error) return <div className="card"><Empty icon={ClipboardList} title={t('Guruh topilmadi')} action={<Link to="/groups" className="btn btn-secondary">{t('Guruhlarga qaytish')}</Link>} /></div>;
   if (!group) return <Loader />;
 
   const tabs = [
-    ['journal', 'Dars jurnali', ClipboardList],
-    ['rating', 'Reyting', Trophy],
-    ['exams', 'Imtihonlar', FileText],
-    ['history', 'Davomat tarixi', CalendarDays],
+    ['journal', t('Dars jurnali'), ClipboardList],
+    ['rating', t('Reyting'), Trophy],
+    ['exams', t('Imtihonlar'), FileText],
+    ['history', t('Davomat tarixi'), CalendarDays],
   ];
 
   return (
     <>
       <div className="page-head">
         <div className="row" style={{ gap: 14, alignItems: 'flex-start' }}>
-          <Link to="/groups" className="icon-btn" aria-label="Orqaga" style={{ marginTop: 2 }}><ArrowLeft size={18} /></Link>
+          <Link to="/groups" className="icon-btn" aria-label={t('Orqaga')} style={{ marginTop: 2 }}><ArrowLeft size={18} /></Link>
           <div>
             <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
               <h1>{group.name}</h1>
@@ -382,16 +384,16 @@ export default function GroupDetail() {
               {group.subject && <span>{group.subject}</span>}
               {group.schedule && <span className="row" style={{ gap: 5 }}><Clock size={14} />{group.schedule}</span>}
               {group.room && <span className="row" style={{ gap: 5 }}><MapPin size={14} />{group.room}</span>}
-              {isAdmin && <span>👤 {group.teacherName || "O'qituvchi yo'q"}</span>}
-              <span className="row" style={{ gap: 5 }}><Users size={14} />{group.studentCount} o'quvchi</span>
-              <span className="row" style={{ gap: 5, color: 'var(--tg)' }}><Send size={14} />{group.linkedCount} ulangan</span>
+              {isAdmin && <span>👤 {group.teacherName || t("O'qituvchi yo'q")}</span>}
+              <span className="row" style={{ gap: 5 }}><Users size={14} />{t("{0} o'quvchi", group.studentCount)}</span>
+              <span className="row" style={{ gap: 5, color: 'var(--tg)' }}><Send size={14} />{t('{0} ulangan', group.linkedCount)}</span>
               <span className="row" style={{ gap: 5, color: 'var(--coin)' }}><CoinsIcon size={14} />{group.totalCoins}</span>
             </div>
           </div>
         </div>
         <div className="page-actions">
-          <button className="btn btn-secondary" onClick={() => setEditGroup(true)}><Pencil size={16} />Tahrirlash</button>
-          <button className="btn btn-primary" onClick={() => setAddStudent(true)}><UserPlus size={16} />O'quvchi qo'shish</button>
+          <button className="btn btn-secondary" onClick={() => setEditGroup(true)}><Pencil size={16} />{t('Tahrirlash')}</button>
+          <button className="btn btn-primary" onClick={() => setAddStudent(true)}><UserPlus size={16} />{t("O'quvchi qo'shish")}</button>
         </div>
       </div>
 

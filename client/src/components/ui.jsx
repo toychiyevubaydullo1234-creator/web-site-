@@ -1,5 +1,7 @@
 import { cloneElement, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, AlertTriangle, ArrowLeft } from 'lucide-react';
+import { lang, t } from '../i18n';
 
 /* ───────────── Helpers ───────────── */
 // Kalitlar bazada saqlangan, ranglari styles.css dagi --gc-* bilan bir xil
@@ -26,24 +28,45 @@ export const shiftDate = (iso, days) => {
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 const WEEKDAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
 const WD_SHORT = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh'];
-export const fmtDate = (iso) => { const d = new Date(iso.slice(0, 10) + 'T12:00:00'); return `${d.getDate()}-${MONTHS[d.getMonth()]}`; };
-export const fmtDateLong = (iso) => { const d = new Date(iso + 'T12:00:00'); return `${WEEKDAYS[d.getDay()]}, ${d.getDate()}-${MONTHS[d.getMonth()]}`; };
-export const weekdayShort = (iso) => WD_SHORT[new Date(iso + 'T12:00:00').getDay()];
-export const monthLabel = (ym) => { const [y, m] = ym.split('-'); return `${MONTHS[+m - 1][0].toUpperCase()}${MONTHS[+m - 1].slice(1)} ${y}`; };
+const capital = (s) => s[0].toUpperCase() + s.slice(1);
+const noon = (iso) => new Date(iso.slice(0, 10) + 'T12:00:00');
+// O'zbekcha nomlar yuqorida: brauzerlarda o'zbekcha sana turlicha chiqadi. Ruscha va inglizchasini brauzer yozadi
+const own = lang === 'uz';
+const intl = (options) => { const f = own ? null : new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : lang, options); return (d) => f.format(d); };
+const dayMonth = intl({ day: 'numeric', month: 'long' });
+const dayMonthShort = intl({ day: 'numeric', month: 'short' });
+const weekdayLong = intl({ weekday: 'long' });
+const weekday3 = intl({ weekday: 'short' });
+const monthOnly = intl({ month: 'long' });
+
+export const fmtDate = (iso) => { const d = noon(iso); return own ? `${d.getDate()}-${MONTHS[d.getMonth()]}` : dayMonth(d); };
+export const fmtDateLong = (iso) => { const d = noon(iso); return `${own ? WEEKDAYS[d.getDay()] : capital(weekdayLong(d))}, ${fmtDate(iso)}`; };
+export const weekdayShort = (iso) => { const d = noon(iso); return own ? WD_SHORT[d.getDay()] : capital(weekday3(d)); };
+/** Oy nomi: «Dekabr» (yilsiz) */
+export const monthName = (ym) => { const d = noon(`${ym}-01`); return capital(own ? MONTHS[d.getMonth()] : monthOnly(d)); };
+export const monthLabel = (ym) => `${monthName(ym)} ${ym.slice(0, 4)}`;
+export const shiftMonth = (ym, n) => {
+  const [y, m] = ym.split('-').map(Number);
+  const k = y * 12 + m - 1 + n;
+  return `${Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, '0')}`;
+};
 export const fmtTime = (iso) => {
   const d = new Date(iso);
   const diff = (Date.now() - d) / 1000;
-  if (diff < 60) return 'hozirgina';
-  if (diff < 3600) return `${Math.floor(diff / 60)} daq oldin`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} soat oldin`;
-  return `${d.getDate()}-${MONTHS[d.getMonth()].slice(0, 3)}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  if (diff < 60) return t('hozirgina');
+  if (diff < 3600) return t('{0} daq oldin', Math.floor(diff / 60));
+  if (diff < 86400) return t('{0} soat oldin', Math.floor(diff / 3600));
+  const day = own ? `${d.getDate()}-${MONTHS[d.getMonth()].slice(0, 3)}` : dayMonthShort(d).replace('.', '');
+  return `${day}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
 export const STATUS = {
-  present: { label: 'Keldi', short: 'Keldi' },
-  excused: { label: 'Sababli kelmadi', short: 'Sababli' },
-  absent: { label: 'Sababsiz kelmadi', short: 'Sababsiz' },
+  present: { label: t('Keldi'), short: t('Keldi') },
+  excused: { label: t('Sababli kelmadi'), short: t('Sababli') },
+  absent: { label: t('Sababsiz kelmadi'), short: t('Sababsiz') },
 };
+
+export const STATUS_ICON = { present: '✓', excused: 'S', absent: '✕' };
 
 /* ───────────── Data hook ───────────── */
 export function useFetch(fn, deps = []) {
@@ -130,8 +153,8 @@ export function Sheet({ open, onClose, label, wide, dismissible = true, children
 
   useEffect(() => {
     if (open || !mounted) return undefined;
-    const t = setTimeout(() => setMounted(false), 200); // styles.css dagi .closing vaqti
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setMounted(false), 200); // styles.css dagi .closing vaqti
+    return () => clearTimeout(timer);
   }, [open, mounted]);
 
   useEffect(() => {
@@ -202,7 +225,8 @@ export function Sheet({ open, onClose, label, wide, dismissible = true, children
     }
   };
 
-  return (
+  // body ichida chiqadi: oynani ochgan qismning rangi va o'lchami unga ta'sir qilmasin
+  return createPortal(
     <div className={`overlay ${open ? '' : 'closing'}`} onMouseDown={pressOutside} onClick={clickOutside}>
       <div
         ref={box} className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}
@@ -210,7 +234,8 @@ export function Sheet({ open, onClose, label, wide, dismissible = true, children
       >
         {shown.current}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -218,13 +243,13 @@ export function Sheet({ open, onClose, label, wide, dismissible = true, children
 export function SheetHead({ title, subtitle, lead, onBack, onClose }) {
   return (
     <div className="modal-head">
-      {onBack && <button type="button" className="icon-btn plain" onClick={onBack} aria-label="Orqaga"><ArrowLeft size={20} /></button>}
+      {onBack && <button type="button" className="icon-btn plain" onClick={onBack} aria-label={t('Orqaga')}><ArrowLeft size={20} /></button>}
       {lead}
       <div className="modal-title">
         <h2>{title}</h2>
         {subtitle && <p>{subtitle}</p>}
       </div>
-      <button type="button" className="icon-btn plain" onClick={onClose} aria-label="Yopish"><X size={20} /></button>
+      <button type="button" className="icon-btn plain" onClick={onClose} aria-label={t('Yopish')}><X size={20} /></button>
     </div>
   );
 }
@@ -239,14 +264,14 @@ export function Modal({ open, onClose, title, subtitle, children, footer, wide }
   );
 }
 
-export function Confirm({ open, title, text, confirmText = "O'chirish", onConfirm, onClose, loading }) {
+export function Confirm({ open, title, text, confirmText = t("O'chirish"), onConfirm, onClose, loading }) {
   return (
     <Modal
       open={open}
       onClose={onClose}
       title={title}
       footer={<>
-        <button className="btn btn-secondary" onClick={onClose}>Bekor qilish</button>
+        <button className="btn btn-secondary" onClick={onClose}>{t('Bekor qilish')}</button>
         <button className="btn btn-danger" onClick={onConfirm} disabled={loading}>
           {loading ? <span className="spinner" /> : confirmText}
         </button>
@@ -329,6 +354,6 @@ export function Switch({ checked, onChange, label }) {
 }
 
 export function StatusBadge({ status }) {
-  if (!status) return <span className="badge">Belgilanmagan</span>;
+  if (!status) return <span className="badge">{t('Belgilanmagan')}</span>;
   return <span className={`badge ${status}`}><span className="dot" />{STATUS[status].short}</span>;
 }

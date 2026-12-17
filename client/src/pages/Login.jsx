@@ -1,23 +1,25 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User, Lock, Eye, EyeOff, CalendarCheck, Coins, UsersRound } from 'lucide-react';
+import { t } from '../i18n';
 import { useAuth } from '../context';
 import { ThemeToggle } from '../components/Layout';
+import { LangTabs } from '../components/LangSwitch';
 import { BRAND } from '../components/Logo';
 
 // Internetdagi saytda demo login/parollar ko'rinmaydi (kerak bo'lsa VITE_SHOW_DEMO=true)
 const SHOW_DEMO = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO === 'true';
 const DEMO = [
-  ['Admin', 'admin', 'admin123'],
-  ["O'qituvchi", 'teacher', 'teacher123'],
-  ['Ota-ona', 'malika.t', '123456'],
-  ["O'quvchi", 'aziza.t', '123456'],
+  [t('Admin'), 'admin', 'admin123'],
+  [t("O'qituvchi"), 'teacher', 'teacher123'],
+  [t('Ota-ona'), 'malika.t', '123456'],
+  [t("O'quvchi"), 'aziza.t', '123456'],
 ];
 
 const FEATURES = [
-  [CalendarCheck, 'Davomat', "Keldi, sababli yoki sababsiz: shu kuniyoq ko'rinadi"],
-  [Coins, 'Coin va reyting', "Faol o'quvchi coin yig'adi va sovg'aga almashtiradi"],
-  [UsersRound, 'Ota-ona paneli', 'Farzandining darsi va natijalarini telefondan kuzatadi'],
+  [CalendarCheck, t('Davomat'), t("Keldi, sababli yoki sababsiz: shu kuniyoq ko'rinadi")],
+  [Coins, t('Coin va reyting'), t("Faol o'quvchi coin yig'adi va sovg'aga almashtiradi")],
+  [UsersRound, t('Ota-ona paneli'), t('Farzandining darsi va natijalarini telefondan kuzatadi')],
 ];
 
 export default function Login() {
@@ -50,8 +52,8 @@ export default function Login() {
       <section className="login-art">
         <img className="login-logo" src="/logo.svg" width="152" height="152" alt={BRAND} />
         <div className="login-pitch">
-          <h2>O'qish natijalari doim ko'z oldingizda</h2>
-          <p>Davomat, coinlar, imtihonlar va reyting: o'quvchi, ota-ona va o'qituvchi uchun bitta joyda.</p>
+          <h2>{t("O'qish natijalari doim ko'z oldingizda")}</h2>
+          <p>{t("Davomat, coinlar, imtihonlar va reyting: o'quvchi, ota-ona va o'qituvchi uchun bitta joyda.")}</p>
           <div className="feature-list">
             {FEATURES.map(([Icon, title, text]) => (
               <div key={title} className="feature"><span className="fi"><Icon size={19} /></span><div><b>{title}</b><span>{text}</span></div></div>
@@ -61,39 +63,39 @@ export default function Login() {
         <span className="login-copy">© {new Date().getFullYear()} {BRAND}</span>
       </section>
 
-      <ThemeToggle />
+      <div className="login-tools"><LangTabs /><ThemeToggle /></div>
 
       <section className="login-form-wrap">
         <form className="login-form" onSubmit={submit}>
           <div>
-            <h1>Xush kelibsiz</h1>
-            <p className="muted" style={{ marginTop: 6 }}>O'quvchi, ota-ona va xodimlar shu yerdan kiradi</p>
+            <h1>{t('Xush kelibsiz')}</h1>
+            <p className="muted" style={{ marginTop: 6 }}>{t("O'quvchi, ota-ona va xodimlar shu yerdan kiradi")}</p>
           </div>
           <div className="field">
-            <label htmlFor="u">Login</label>
+            <label htmlFor="u">{t('Login')}</label>
             <div className="input-icon">
               <User size={18} />
-              <input id="u" className="input" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Loginingiz" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus required />
+              <input id="u" className="input" value={username} onChange={(e) => setUsername(e.target.value)} placeholder={t('Loginingiz')} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus required />
             </div>
           </div>
           <div className="field">
-            <label htmlFor="p">Parol</label>
+            <label htmlFor="p">{t('Parol')}</label>
             <div className="input-icon">
               <Lock size={18} />
               <input id="p" className="input" style={{ paddingRight: 50 }} type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" required />
-              <button type="button" className="icon-btn plain" onClick={() => setShow(!show)} aria-label={show ? 'Parolni yashirish' : "Parolni ko'rsatish"}>
+              <button type="button" className="icon-btn plain" onClick={() => setShow(!show)} aria-label={show ? t('Parolni yashirish') : t("Parolni ko'rsatish")}>
                 {show ? <EyeOff size={19} /> : <Eye size={19} />}
               </button>
             </div>
           </div>
           {error && <div className="error-text" role="alert">{error}</div>}
           <button className="btn btn-primary btn-lg" disabled={loading}>
-            {loading ? <span className="spinner" /> : 'Kirish'}
+            {loading ? <span className="spinner" /> : t('Kirish')}
           </button>
-          <p className="muted" style={{ fontSize: 13, textAlign: 'center' }}>Login va parolni o'quv markaz administratori beradi</p>
+          <p className="muted" style={{ fontSize: 13, textAlign: 'center' }}>{t("Login va parolni o'quv markaz administratori beradi")}</p>
           {SHOW_DEMO && (
             <div className="demo-box">
-              <b style={{ color: 'var(--text)' }}>Demo hisoblar</b>
+              <b style={{ color: 'var(--text)' }}>{t('Demo hisoblar')}</b>
               {DEMO.map(([who, u, p]) => <button key={u} type="button" onClick={() => fill(u, p)}>{who} → {u} / {p}</button>)}
             </div>
           )}
