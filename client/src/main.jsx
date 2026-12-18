@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { loadTexts } from './i18n';
+import { watchUpdates } from './update';
 import './styles.css';
 
 // Avval til: sahifalardagi matnlar fayl o'qilayotganda tarjima qilinadi, shuning uchun ilova lug'atdan keyin yuklanadi
@@ -23,6 +24,9 @@ async function start() {
   );
 }
 start();
+
+// O'rnatilgan ilovaga qaytilganda saytning yangi versiyasi bo'lsa, o'zi yangilanadi (update.js)
+if (import.meta.env.PROD) watchUpdates();
 
 // Service worker: internet yo'q paytda "Internet yo'q" sahifasini ko'rsatadi (faqat production build'da)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

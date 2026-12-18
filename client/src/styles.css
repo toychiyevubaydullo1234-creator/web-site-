@@ -14,7 +14,8 @@
   --gc-amber: #2f7f9e; --gc-emerald: #12808a; --gc-teal: #0b93b8; --gc-sky: #0ea5e9;
 }
 
-[data-theme='light'] {
+/* Yorug' ranglar asosiy: qog'ozga ham doim shular bilan chiqadi */
+:root {
   color-scheme: light;
   --bg: #f3f7fd;
   --surface: #ffffff;
@@ -63,55 +64,58 @@
   --overlay: rgba(8, 25, 55, .5);
 }
 
-[data-theme='dark'] {
-  color-scheme: dark;
-  --bg: #071225;
-  --surface: #0d1c37;
-  --surface-2: #132544;
-  --surface-3: #1a3056;
-  --border: #1d3359;
-  --border-strong: #2f4b7b;
-  --text: #ebf2fc;
-  --text-2: #a9bbd8;
-  --text-3: #7c91b5;
-  --primary: #7fb0ff;
-  --primary-hover: #a3c7ff;
-  --primary-soft: rgba(127, 176, 255, .15);
-  --primary-text: #a9cbff;
-  --on-primary: #071225;
+/* Dark faqat ekranda: och matn oq qog'ozda ko'rinmay qolardi */
+@media screen {
+  [data-theme='dark'] {
+    color-scheme: dark;
+    --bg: #071225;
+    --surface: #0d1c37;
+    --surface-2: #132544;
+    --surface-3: #1a3056;
+    --border: #1d3359;
+    --border-strong: #2f4b7b;
+    --text: #ebf2fc;
+    --text-2: #a9bbd8;
+    --text-3: #7c91b5;
+    --primary: #7fb0ff;
+    --primary-hover: #a3c7ff;
+    --primary-soft: rgba(127, 176, 255, .15);
+    --primary-text: #a9cbff;
+    --on-primary: #071225;
 
-  --nav: #0c1b36;
-  --nav-end: #0a172e;
-  --nav-text: #a9bbd8;
-  --nav-dim: #7c91b5;
-  --nav-strong: #ebf2fc;
-  --nav-hover: rgba(255, 255, 255, .06);
-  --nav-active: rgba(127, 176, 255, .18);
-  --nav-active-text: #cfe2ff;
-  --nav-line: #1d3359;
+    --nav: #0c1b36;
+    --nav-end: #0a172e;
+    --nav-text: #a9bbd8;
+    --nav-dim: #7c91b5;
+    --nav-strong: #ebf2fc;
+    --nav-hover: rgba(255, 255, 255, .06);
+    --nav-active: rgba(127, 176, 255, .18);
+    --nav-active-text: #cfe2ff;
+    --nav-line: #1d3359;
 
-  --gc-indigo: #6fa3f5; --gc-violet: #8fa6f5; --gc-pink: #6dbbff; --gc-rose: #9db8e2;
-  --gc-amber: #6cc0dd; --gc-emerald: #5cc4cc; --gc-teal: #4cc9ea; --gc-sky: #5cc6fb;
+    --gc-indigo: #6fa3f5; --gc-violet: #8fa6f5; --gc-pink: #6dbbff; --gc-rose: #9db8e2;
+    --gc-amber: #6cc0dd; --gc-emerald: #5cc4cc; --gc-teal: #4cc9ea; --gc-sky: #5cc6fb;
 
-  --present: #4ade80;
-  --present-bg: rgba(74, 222, 128, .12);
-  --present-solid: #2fbf6a;
-  --excused: #fbbf24;
-  --excused-bg: rgba(251, 191, 36, .12);
-  --excused-solid: #e5a50f;
-  --absent: #f87171;
-  --absent-bg: rgba(248, 113, 113, .13);
-  --absent-solid: #ef5555;
+    --present: #4ade80;
+    --present-bg: rgba(74, 222, 128, .12);
+    --present-solid: #2fbf6a;
+    --excused: #fbbf24;
+    --excused-bg: rgba(251, 191, 36, .12);
+    --excused-solid: #e5a50f;
+    --absent: #f87171;
+    --absent-bg: rgba(248, 113, 113, .13);
+    --absent-solid: #ef5555;
 
-  --coin: #fbbf24;
-  --coin-bg: rgba(251, 191, 36, .12);
-  --tg: #4cb8ea;
-  --tg-bg: rgba(76, 184, 234, .12);
+    --coin: #fbbf24;
+    --coin-bg: rgba(251, 191, 36, .12);
+    --tg: #4cb8ea;
+    --tg-bg: rgba(76, 184, 234, .12);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
-  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px -10px rgba(0, 0, 0, .5);
-  --shadow-lg: 0 24px 60px -12px rgba(0, 0, 0, .7);
-  --overlay: rgba(0, 0, 0, .6);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px -10px rgba(0, 0, 0, .5);
+    --shadow-lg: 0 24px 60px -12px rgba(0, 0, 0, .7);
+    --overlay: rgba(0, 0, 0, .6);
+  }
 }
 
 /* ═══════════════════════ Base ═══════════════════════ */
@@ -1443,7 +1447,9 @@ button.slot:hover, a.slot:hover { box-shadow: inset 0 0 0 2px var(--primary); }
 .term-dates b { font-size: 14px; font-weight: 700; }
 .term-dates .input { padding: 0 10px; font-size: 14.5px; }
 .issued-note { margin-bottom: 12px; }
-.issued h3 { margin-bottom: 8px; font-size: 14.5px; font-weight: 750; }
+.issued h3 { margin-bottom: 4px; font-size: 14.5px; font-weight: 750; }
+.issued-where { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-bottom: 8px; font-size: 13.5px; font-weight: 600; color: var(--text-2); overflow-wrap: anywhere; }
+.issued-tip { margin-top: 10px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
 .issued table { width: 100%; border-collapse: collapse; }
 .issued :is(th, td) { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--border); text-align: left; font-size: 14px; overflow-wrap: anywhere; }
 .issued th { font-size: 12.5px; font-weight: 650; color: var(--text-2); }
@@ -1611,13 +1617,16 @@ button.slot:hover, a.slot:hover { box-shadow: inset 0 0 0 2px var(--primary); }
 
 /* Chek va login ro'yxatini chop etish: sahifada faqat o'zi qoladi */
 @media print {
-  body:has(.modal .receipt) #root, .modal-head, .modal-foot { display: none !important; }
+  body:has(.modal .receipt) #root, .modal-head, .modal-foot, .issued-note { display: none !important; }
+  /* Qog'oz eni ekrandan boshqa: telefonda oyna kompyuterdagi ko'rinishiga o'tib, ochilish animatsiyasini boshidan
+     (ko'rinmas holatdan) boshlardi va qog'oz bo'sh chiqardi. Rang almashishi (.25s) ham yarim yo'lda tushib qolardi */
+  *, *::before, *::after { transition: none !important; animation: none !important; }
   .overlay { position: static; display: block; padding: 0; background: none; backdrop-filter: none; }
   .modal { max-width: 420px; max-height: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
   .modal-body { overflow: visible; padding: 0; }
   .ticket { filter: none; }
   .ticket-top { color: #000; background: none; border: 1px solid #999; border-bottom: 0; }
-  .ticket-body { background: none; border: 1px solid #999; border-top: 0; animation: none; }
+  .ticket-body { background: none; border: 1px solid #999; border-top: 0; }
   html { overflow: visible !important; }
 }
 

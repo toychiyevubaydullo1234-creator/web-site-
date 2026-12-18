@@ -21,7 +21,7 @@ React + Node.js asosidagi o'quv markaz va xususiy maktab boshqaruv tizimi: admin
 - Dars jadvali: katak bosib almashtiriladi. O'qituvchi bir paytda ikki sinfda bo'lib qolmaydi; fanga boshqa o'qituvchi berilsa, to'g'ri kelmagan darslar o'zi bo'sh vaqtga ko'chadi
 - Jurnal: mavzu, uyga vazifa, nazorat ishi, baho (5, 4, 3, 2) va NB. O'zi saqlanadi, internet uzilsa yo'qolmaydi
 - Chorak bahosi: o'rtachadan bir bosishda qo'yiladi, keyin tuzatsa bo'ladi. Yillik baho to'rt chorakdan chiqadi. Tabel Excel'ga yuklanadi
-- O'quvchilarni ro'yxat bilan qo'shish (40 tagacha): login va parollari chop etishga tayyor chiqadi. Sinfda bor o'quvchi takrorlanmaydi
+- O'quvchilarni ro'yxat bilan qo'shish (40 tagacha): login va parollari chop etishga tayyor chiqadi, qog'ozda sayt manzili va telefonga o'rnatish yo'li ham yoziladi. Sinfda bor o'quvchi takrorlanmaydi
 - Sozlamalar: dars vaqtlari, tanaffuslar, shanba, choraklar sanasi
 - Bahoni fan o'qituvchisi qo'yadi, sinf rahbari o'z sinfidagi hamma fanni ko'radi
 - O'quvchi va ota-ona: kundalik (hafta bo'yicha mavzu, uyga vazifa, baho), fanlar bo'yicha baholar, bugungi darslar
@@ -159,7 +159,9 @@ Railway'da: Root Directory `server`, volume `/data` va `DATA_DIR=/data`. `DATABA
 ## Android ilova (Google Play)
 
 Sayt PWA sifatida ham ishlaydi. Undan Bubblewrap yordamida **Trusted Web Activity** ilova yig'iladi:
-Chrome dvigateli, manzil satrisiz. Saytdagi o'zgarishlar ilovaga avtomatik tushadi.
+Chrome dvigateli, manzil satrisiz. Saytdagi o'zgarishlar ilovaga avtomatik tushadi: ilova ochiq qolib ketgan bo'lsa ham,
+unga qaytilganda saytda yangi versiya chiqqan bo'lsa, sahifa o'zi yangilanadi (`client/src/update.js`). Biror narsa yozilayotgan
+yoki oyna ochiq bo'lsa, tegmaydi.
 
 | Fayl | Vazifasi |
 |---|---|
@@ -183,7 +185,10 @@ Kirish sahifasida va avatar menyusida **«Telefonga o'rnatish»** yo'riqnomasi b
 
 - `index.html`: `viewport-fit=cover` va `apple-mobile-web-app-*` teglari, ikonka `apple-touch-icon.png` (180×180, shaffof joysiz)
 - `styles.css` dagi «iPhone: ekran chetlari»: pastki chiziq va yotqizilgan telefondagi kamera o'yig'i tugmalarni to'smaydi
+- `client/public/splash/`: ilova ochilayotganda oq ekran o'rniga logotip. iOS faqat o'lchami ekranga aniq mos rasmni oladi,
+  shuning uchun har bir iPhone ekrani uchun bittadan (iPad uchun yo'q, u yerda oq ekran qoladi)
 - Bosh ekrandagi ilova Safari'dan alohida saqlanadi: unda bir marta login va parol bilan kiriladi
+- U kunlab xotirada turadi: yangi versiyani Android ilovasidagidek `update.js` o'zi oladi
 
 App Store'ga chiqarish uchun Apple Developer hisobi (yiliga 99 $) va Xcode o'rnatilgan Mac kerak; Apple faqat saytni ochadigan ilovani rad etishi mumkin.
 
@@ -219,6 +224,7 @@ client/src/
   components/   Layout, Logo, UI kit, formalar, o'quvchi kartasi, imtihonlar, hisob oynasi, kirish kartasi,
                 School va SchoolForms (maktab), Payment (to'lov oynasi va chek), InstallApp (telefonga o'rnatish)
   accounts.js   Login/parol yasash, nusxalash, hisob oynasining manzildagi holati
+  update.js     O'rnatilgan ilovaga qaytilganda saytning yangi versiyasini o'zi oladi
   styles.css    Dizayn tizimi (yorug'/qorong'i tokenlar, mobil)
 ```
 

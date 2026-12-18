@@ -82,13 +82,14 @@ export const isEasyPassword = (password, login) =>
 
 /* ───────────── Ulashish ───────────── */
 
-export function credentialsText({ name, role, login, password }, botUsername) {
+export function credentialsText({ name, role, login, password, self }, botUsername) {
   return [
     `${BRAND}: ${name} (${ROLES[role].label.toLowerCase()})`,
     t('Login: {0}', login),
     password && t('Parol: {0}', password),
     t('Kirish: {0}', window.location.origin),
     role === 'parent' && botUsername && t('Telegram bot: https://t.me/{0} (login va parol shu)', botUsername),
+    !self && t("Telefonga o'rnatish: saytni oching va «Telefonga ilova qilib o'rnatish» tugmasini bosing"),
   ].filter(Boolean).join('\n');
 }
 

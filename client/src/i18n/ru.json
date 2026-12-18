@@ -1215,5 +1215,6 @@
  "Bir bosishda o'rnatiladi. Internet bo'lsa, ma'lumotlar har doim yangi bo'ladi.": "Устанавливается одним касанием. При подключении к интернету данные всегда свежие.",
  "App Store kerak emas. O'rnatgandan keyin ilovani bosh ekrandan ochib, login va parolingiz bilan bir marta kiring.": "App Store не нужен. После установки откройте приложение с главного экрана и один раз войдите со своим логином и паролем.",
  "O'rnatish": "Установить",
- "Telefonga ilova qilib o'rnatish": "Установить как приложение на телефон"
+ "Telefonga ilova qilib o'rnatish": "Установить как приложение на телефон",
+ "Telefonga o'rnatish: saytni oching va «Telefonga ilova qilib o'rnatish» tugmasini bosing": "Установка на телефон: откройте сайт и нажмите «Установить как приложение на телефон»"
 }

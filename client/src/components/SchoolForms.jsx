@@ -221,8 +221,9 @@ function BulkFields({ group, onClose, onSaved, onDone, issued }) {
   });
   if (issued) {
     const lines = issued.list.map((x) => `${x.name}: ${x.login} / ${x.password}`);
+    const install = t("Telefonga o'rnatish: saytni oching va «Telefonga ilova qilib o'rnatish» tugmasini bosing");
     const copy = async () => {
-      await copyText([`${BRAND} · ${issued.groupName}`, t('Sayt: {0}', window.location.origin), ...(botUsername ? [`Telegram: @${botUsername}`] : []), '', ...lines].join('\n'));
+      await copyText([`${BRAND} · ${issued.groupName}`, t('Sayt: {0}', window.location.origin), ...(botUsername ? [`Telegram: @${botUsername}`] : []), '', ...lines, '', install].join('\n'));
       toast.success(t('Nusxalandi'));
     };
     return (
@@ -232,10 +233,16 @@ function BulkFields({ group, onClose, onSaved, onDone, issued }) {
           {issued.skipped > 0 && <p className="muted issued-note">{t("{0} ta o'quvchi ro'yxatda bor edi, qaytadan qo'shilmadi", issued.skipped)}</p>}
           <div className="receipt issued">
             <h3>{BRAND} · {issued.groupName}</h3>
+            {/* Qog'ozda ham kirish manzili turishi kerak: o'quvchi uni telefoniga o'zi yozadi */}
+            <p className="issued-where">
+              <span>{t('Sayt: {0}', window.location.host)}</span>
+              {botUsername && <span>Telegram: @{botUsername}</span>}
+            </p>
             <table>
               <thead><tr><th>{t("O'quvchi")}</th><th>{t('Login')}</th><th>{t('Parol')}</th></tr></thead>
               <tbody>{issued.list.map((x) => <tr key={x.id}><td>{x.name}</td><td><code>{x.login}</code></td><td><code>{x.password}</code></td></tr>)}</tbody>
             </table>
+            <p className="issued-tip">{install}</p>
           </div>
         </div>
         <div className="modal-foot">
