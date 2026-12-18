@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { keepAlive } from './runtime.js';
 
 /*
@@ -25,6 +26,7 @@ export const remote = !!DB_URL;
 const COLLECTIONS = [
   'users', 'groups', 'students', 'attendance', 'activity', 'coinTx', 'notifications',
   'exams', 'rewards', 'redemptions', 'payments', 'botSessions', 'authFails',
+  'courses', 'lessons', 'journal', 'termGrades', 'news',
 ];
 
 const EMPTY = () => ({
@@ -114,6 +116,20 @@ async function db() {
 
 const lockStmt = (q) => q.query('SELECT pg_advisory_xact_lock($1)', [LOCK_ID]);
 
+/**
+ * Maktab qo'shilgunga qadar (2026-yil dekabr) chiqqan versiyalar o'zi bilmagan bo'limni bazadan o'chirib yuborardi. Sayt
+ * shunday versiyaga qaytarilsa ham jurnal yo'qolmasligi uchun maktab bo'limlari ular o'qimaydigan 'meta' ostida turadi:
+ * id = "bo'lim:id". Keyingi versiyalar notanish bo'limga tegmaydi, ularga buni qo'shish shart emas.
+ */
+const UNDER_META = new Set(['courses', 'lessons', 'journal', 'termGrades', 'news']);
+const toRow = (col, id) => (UNDER_META.has(col) ? { c: 'meta', i: `${col}:${id}` } : { c: col, i: id });
+/** Bazadagi qator qaysi bo'limniki. meta:seed kabi xizmat yozuvi — null */
+function fromRow(row) {
+  if (row.col !== 'meta') return row;
+  const at = row.id.indexOf(':');
+  return at < 0 ? null : { ...row, col: row.id.slice(0, at), id: row.id.slice(at + 1) };
+}
+
 async function ensureSchema(q) {
   await q.transaction([
     lockStmt(q),
@@ -138,35 +154,60 @@ async function loadRemote() {
   await ensureSchema(q);
   const [[{ v }], rows] = await q.transaction([
     q.query('SELECT COALESCE(MAX(ver), 0)::text AS v FROM edu_records'),
-    q.query("SELECT col, id, data FROM edu_records WHERE data IS NOT NULL AND col <> 'meta' ORDER BY pos"),
+    q.query('SELECT col, id, data FROM edu_records WHERE data IS NOT NULL ORDER BY pos'),
   ], { isolationLevel: 'RepeatableRead', readOnly: true });
   const parsed = {};
-  for (const r of rows) {
-    if (r.col === 'settings') parsed.settings = r.data;
-    else (parsed[r.col] ||= []).push(r.data);
+  for (const r of rows.map(fromRow)) {
+    if (!r) continue;
+    if (r.col === 'settings') { parsed.settings = r.data; continue; }
+    // Yangiroq versiya qo'shgan bo'lim: tegilmaydi. Aks holda diff() uni «o'chirilgan» deb bazadan olib tashlardi
+    if (!COLLECTIONS.includes(r.col)) continue;
+    (parsed[r.col] ||= []).push(r.data);
     snapshot.set(r.col + SEP + r.id, JSON.stringify(r.data));
   }
   replaceAll(parsed);
+  if (parsed.settings) snapshot.set('settings' + SEP + 'main', JSON.stringify(data.settings));
   data.notifications.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   lastVer = Number(v);
 }
 
-function applyRemote({ col, id, data: rec }) {
-  const key = col + SEP + id;
-  const json = rec == null ? null : JSON.stringify(rec);
-  if ((snapshot.get(key) ?? null) === json) return; // o'zimiz yozgan yoki o'zgarmagan
-  if (json == null) snapshot.delete(key); else snapshot.set(key, json);
-  if (col === 'settings') {
-    if (rec) assignInPlace(data.settings, { ...EMPTY().settings, ...rec });
-    return;
+/**
+ * Bazadan kelgan qatorlarni xotiradagi yozuvlarga qo'llaydi. snapshot da har doim xotiradagi yozuvning o'z matni turadi:
+ * Postgres (JSONB) kalitlar tartibini o'zgartirib qaytaradi, o'sha matn saqlansa, diff() hamma yozuvni o'zgargan deb o'ylardi.
+ */
+function applyRows(rows) {
+  const index = new Map(); // bo'lim -> Map(id -> yozuv), faqat kerak bo'lganda tuziladi
+  for (const row of rows.map(fromRow)) {
+    if (!row) continue;
+    const { col, id, data: rec } = row;
+    const key = col + SEP + id;
+    const known = snapshot.get(key);
+    // O'zimiz yozgan yoki o'zgarmagan: matni emas, mazmuni solishtiriladi
+    if (known === undefined ? rec == null : rec != null && isDeepStrictEqual(JSON.parse(known), rec)) continue;
+    if (col === 'settings') {
+      if (!rec) continue;
+      assignInPlace(data.settings, { ...EMPTY().settings, ...rec });
+      snapshot.set(key, JSON.stringify(data.settings));
+      continue;
+    }
+    if (!COLLECTIONS.includes(col)) continue;
+    const list = data[col];
+    if (!index.has(col)) index.set(col, new Map(list.map((x) => [String(x.id), x])));
+    const byId = index.get(col);
+    const old = byId.get(id);
+    if (rec == null) {
+      snapshot.delete(key);
+      byId.delete(id);
+      if (old) list.splice(list.indexOf(old), 1);
+      continue;
+    }
+    if (old) assignInPlace(old, rec);
+    else {
+      byId.set(id, rec);
+      if (col === 'notifications') list.unshift(rec); else list.push(rec);
+    }
+    snapshot.set(key, JSON.stringify(old || rec));
   }
-  const arr = data[col];
-  if (!Array.isArray(arr)) return;
-  const i = arr.findIndex((x) => String(x.id) === id);
-  if (rec == null) { if (i >= 0) arr.splice(i, 1); return; }
-  if (i >= 0) assignInPlace(arr[i], rec);
-  else if (col === 'notifications') arr.unshift(rec);
-  else arr.push(rec);
 }
 
 /** Boshqa nusxalar (serverless instance) yozgan o'zgarishlarni olib keladi */
@@ -175,13 +216,11 @@ export async function sync() {
   if (dirty) await flushRemote(); // avval o'zimizdagi o'zgarishlar
   const q = await db();
   const rows = await q.query(
-    'SELECT col, id, data, ver::text AS ver FROM edu_records WHERE ver > $1 AND col <> \'meta\' ORDER BY ver',
+    'SELECT col, id, data, ver::text AS ver FROM edu_records WHERE ver > $1 ORDER BY ver',
     [lastVer],
   );
-  for (const r of rows) {
-    lastVer = Math.max(lastVer, Number(r.ver));
-    applyRemote(r);
-  }
+  for (const r of rows) lastVer = Math.max(lastVer, Number(r.ver));
+  applyRows(rows);
 }
 
 function diff() {
@@ -191,7 +230,7 @@ function diff() {
     const key = col + SEP + id;
     seen.add(key);
     const json = JSON.stringify(rec);
-    if (snapshot.get(key) !== json) upserts.push({ key, c: col, i: id, json });
+    if (snapshot.get(key) !== json) upserts.push({ key, ...toRow(col, id), json });
   };
   for (const col of COLLECTIONS) {
     for (const rec of data[col]) if (rec && rec.id != null) check(col, String(rec.id), rec);
@@ -213,6 +252,12 @@ function chunks(items, size) {
   return out;
 }
 
+/**
+ * Postgres (JSONB) nol belgini va juftsiz surrogatni (o'rtasidan kesilgan emoji) qabul qilmaydi: bitta shunday matn
+ * butun saqlashni to'xtatib qo'yardi. Ular tushirib qoldiriladi, odam yozgan «\\u0000» kabi oddiy matnga tegilmaydi.
+ */
+const safeJson = (json) => (json.includes('\\u') ? json.replace(/\\(?:\\|u(?:0000|d[89a-f][0-9a-f]{2}))/gi, (m) => (m === '\\\\' ? m : '')) : json);
+
 async function flushRemote() {
   if (!dirty) return;
   dirty = false;
@@ -221,7 +266,7 @@ async function flushRemote() {
   try {
     const q = await db();
     for (const part of chunks(upserts, CHUNK)) {
-      const payload = '[' + part.map((u) => `{"c":${JSON.stringify(u.c)},"i":${JSON.stringify(u.i)},"d":${u.json}}`).join(',') + ']';
+      const payload = '[' + part.map((u) => `{"c":${JSON.stringify(u.c)},"i":${JSON.stringify(u.i)},"d":${safeJson(u.json)}}`).join(',') + ']';
       await q.transaction([
         lockStmt(q),
         q.query(`INSERT INTO edu_records (col, id, data)
@@ -232,7 +277,7 @@ async function flushRemote() {
       for (const u of part) snapshot.set(u.key, u.json);
     }
     if (deletes.length) {
-      const keys = deletes.map((k) => { const [c, i] = k.split(SEP); return { c, i }; });
+      const keys = deletes.map((k) => toRow(...k.split(SEP)));
       await q.transaction([
         lockStmt(q),
         q.query(`UPDATE edu_records SET data = NULL, ver = nextval('edu_ver_seq'), updated_at = now()
@@ -255,8 +300,8 @@ export async function claimSeed() {
     [JSON.stringify({ at: new Date().toISOString() })],
   );
   if (rows.length) return true;
-  // Boshqa nusxa to'ldiryapti — tugashini kutamiz
-  for (let i = 0; i < 20 && !data.users.length; i++) {
+  // Boshqa nusxa to'ldiryapti — tugashini kutamiz (sozlamalar eng oxirida yoziladi)
+  for (let i = 0; i < 20 && !data.settings.jwtSecret; i++) {
     await new Promise((r) => setTimeout(r, 500));
     await sync();
   }

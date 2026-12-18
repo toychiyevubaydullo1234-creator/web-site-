@@ -92,7 +92,7 @@ export default function Login() {
           <button className="btn btn-primary btn-lg" disabled={loading}>
             {loading ? <span className="spinner" /> : t('Kirish')}
           </button>
-          <p className="muted" style={{ fontSize: 13, textAlign: 'center' }}>{t("Login va parolni o'quv markaz administratori beradi")}</p>
+          <p className="muted" style={{ fontSize: 13, textAlign: 'center' }}>{t('Login va parolni administrator beradi')}</p>
           {SHOW_DEMO && (
             <div className="demo-box">
               <b style={{ color: 'var(--text)' }}>{t('Demo hisoblar')}</b>

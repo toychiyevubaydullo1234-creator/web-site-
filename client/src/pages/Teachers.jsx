@@ -28,11 +28,11 @@ export default function Teachers() {
                 <tbody>
                   {teachers.map((x) => (
                     <tr key={x.id} className="clickable" onClick={() => sheet.open({ id: x.id })}>
-                      <td className="cell-main"><div className="person"><Avatar name={x.name} /><div><div className="pname">{x.name}</div><div className="psub">{x.subject || t("Fan ko'rsatilmagan")}</div></div></div></td>
-                      <td data-label="Login"><code style={{ fontWeight: 700 }}>{x.login}</code></td>
-                      <td className="hide-sm" data-label="Telefon">{x.phone ? <a className="row muted" style={{ gap: 6 }} href={`tel:${x.phone.replace(/\s/g, '')}`} onClick={(e) => e.stopPropagation()}><Phone size={14} />{x.phone}</a> : '—'}</td>
-                      <td data-label="Guruhlar"><span className="badge primary" style={{ alignSelf: 'flex-start' }}>{t('{0} ta', x.groupCount)}</span></td>
-                      <td className="hide-sm num" data-label="O'quvchilar"><b>{x.studentCount}</b></td>
+                      <td className="cell-main"><div className="person"><Avatar name={x.name} /><div><div className="pname">{x.name}</div><div className="psub">{t(x.subject) || t("Fan ko'rsatilmagan")}</div></div></div></td>
+                      <td data-label={t('Login')}><code style={{ fontWeight: 700 }}>{x.login}</code></td>
+                      <td className="hide-sm" data-label={t('Telefon')}>{x.phone ? <a className="row muted" style={{ gap: 6 }} href={`tel:${x.phone.replace(/\s/g, '')}`} onClick={(e) => e.stopPropagation()}><Phone size={14} />{x.phone}</a> : '—'}</td>
+                      <td data-label={t('Guruhlar')}><span className="badge primary" style={{ alignSelf: 'flex-start' }}>{t('{0} ta', x.groupCount)}</span></td>
+                      <td className="hide-sm num" data-label={t("O'quvchilar")}><b>{x.studentCount}</b></td>
                       <td className="hide-sm hide-xs subtle">{fmtTime(x.createdAt)}</td>
                       <td className="hide-xs"><button type="button" className="icon-btn sm plain" aria-label={t('{0} hisobi', x.name)}><ChevronRight size={17} /></button></td>
                     </tr>

@@ -1,9 +1,15 @@
 import bcrypt from 'bcryptjs';
-import { data, save, uid, makeLogin, isoDate, today } from './db.js';
+import crypto from 'node:crypto';
+import { data, save, uid, makeLogin, isoDate } from './db.js';
+import { setFee, thisMonth } from './billing.js';
+import { seedSchool } from './seed-school.js';
 
 /** Birinchi ishga tushishda admin va (ixtiyoriy) namunaviy ma'lumotlar yaratadi */
 export function seed() {
   if (data.users.length) return;
+
+  // Kirish kaliti ham shu yerda yasaladi: bir vaqtda yoqilgan ikkinchi nusxa o'zinikini yasab, bunisini bekor qilmasin
+  data.settings.jwtSecret ||= crypto.randomBytes(48).toString('hex');
 
   const now = new Date().toISOString();
   data.users.push({
@@ -95,10 +101,11 @@ export function seed() {
     phone: kids[0].parentPhone, childIds: kids.map((s) => s.id), passwordHash: demoHash, createdAt: now,
   });
 
-  // Joriy oy to'lovi: har uchinchi o'quvchi hali to'lamagan
-  const month = today().slice(0, 7);
+  // Narxlar va joriy oy to'lovi: har uchinchi o'quvchi hali to'lamagan
+  const month = thisMonth();
+  groups.forEach((g, i) => setFee(g, [600000, 450000, 500000][i]));
   data.students.forEach((s, i) => {
-    if (i % 3) data.payments.push({ id: `${s.id}:${month}`, studentId: s.id, month, paidAt: now, by: data.users[0].id });
+    if ((i + Math.floor(i / 3)) % 3) data.payments.push({ id: uid(), no: data.payments.length + 1, studentId: s.id, month, amount: groups[i % 3].fees[month], method: ['cash', 'uzcard', 'visa', 'app'][i % 4], paidAt: now, by: data.users[0].id });
   });
 
   // Imtihonlar
@@ -120,6 +127,8 @@ export function seed() {
     { id: uid(), emoji: '🎓', title: "Bepul qo'shimcha dars", description: "O'qituvchi bilan 1 soatlik individual dars", type: 'privilege', cost: 25, stock: null, createdAt: now },
   );
 
-  console.log("🌱 Namunaviy ma'lumotlar qo'shildi (o'qituvchi: teacher / teacher123, ota-ona: malika.t / 123456, o'quvchilar paroli: 123456)");
+  seedSchool({ staffHash: teacher.passwordHash, demoHash, now, english: teacher, math: teacher2 });
+
+  console.log("🌱 Namunaviy ma'lumotlar qo'shildi (o'qituvchi: teacher / teacher123, ota-ona: malika.t / 123456, maktabdagi ota-ona: nargiza.o / 123456, o'quvchilar paroli: 123456)");
   save();
 }

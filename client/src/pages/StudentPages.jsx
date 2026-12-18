@@ -6,6 +6,7 @@ import { api } from '../api';
 import { firstName } from '../accounts';
 import { useAuth, useToast } from '../context';
 import { PaymentBanner } from '../components/Payment';
+import { LessonsCard, NewsCard, TermLink, classTitle } from '../components/School';
 import { Avatar, Coin, Empty, STATUS_ICON, Skeleton, Stat, fmtDate, fmtTime, useFetch, weekdayShort } from '../components/ui';
 import { REWARD_TYPES } from './Rewards';
 
@@ -27,7 +28,7 @@ export function useReturn(reload) {
 /** Guruh, o'qituvchi, dars vaqti. phone: ota-ona o'qituvchiga qo'ng'iroq qila oladi */
 export function GroupCard({ title, profile: p, phone }) {
   const rows = [
-    [UserSquare2, t("O'qituvchi"), p.teacherName || t('Hali biriktirilmagan')],
+    [UserSquare2, p.kind === 'class' ? t('Sinf rahbari') : t("O'qituvchi"), p.teacherName || t('Hali biriktirilmagan')],
     [Clock, t('Dars vaqti'), p.schedule],
     [MapPin, t('Xona'), p.room],
   ].filter(([, , value]) => value);
@@ -57,10 +58,27 @@ export function StudentHome() {
   const next = data.nextReward;
   const toNext = next ? next.cost - data.availableCoins : 0;
 
+  const stats = (
+    <div className="grid grid-4 kid-stats">
+      <Stat icon={CalendarCheck} tone="primary" label={t('Davomat')} value={data.attendance.rate != null ? `${data.attendance.rate}%` : '—'} hint={t('Oxirgi 30 kun')} />
+      <Stat icon={Star} tone="primary" label={t('Faollik')} value={data.activityAvg != null ? `${data.activityAvg}/5` : '—'} hint={t("O'rtacha baho")} />
+      <Stat icon={TrendingUp} tone="coin" label={t('Shu oy')} value={`+${data.month.coinsEarned}`} hint={t('Topilgan coin')} />
+      <Stat icon={Trophy} tone="primary" label={t('Reyting')} value={`${data.rank}/${data.total}`} hint={p.kind === 'class' ? t("Sinfdagi o'rin") : t("Guruhdagi o'rin")} />
+    </div>
+  );
+
   return (
     <>
       <PaymentBanner payment={data.payment} />
-      <div className="page-head"><div><h1>{t('Salom, {0}! 👋', firstName(user.name))}</h1><p>{p.groupName}{p.schedule ? ` · ${p.schedule}` : ''}</p></div></div>
+      <div className="page-head"><div><h1>{t('Salom, {0}! 👋', firstName(user.name))}</h1><p>{p.kind === 'class' ? classTitle(p.groupName) : p.groupName}{p.schedule ? ` · ${p.schedule}` : ''}</p></div></div>
+
+      <NewsCard news={data.news} />
+      {data.school && (
+        <div className="grid school-home">
+          <LessonsCard school={data.school} today={data.school.today.date} />
+          <div className="stack-v"><TermLink school={data.school} />{stats}</div>
+        </div>
+      )}
 
       <div className="hero" style={{ marginBottom: 18 }}>
         <div style={{ fontWeight: 700, opacity: .85 }}>{t('Mening coinlarim')}</div>
@@ -68,7 +86,7 @@ export function StudentHome() {
         <div className="hero-pills">
           <span className="hero-pill">{t("🏆 {0}-o'rin / {1}", data.rank, data.total)}</span>
           {data.toNextRank > 0 && <span className="hero-pill">{t("⬆️ Keyingi o'ringa {0} coin", data.toNextRank)}</span>}
-          {data.rank === 1 && <span className="hero-pill">{t('👑 Guruhda birinchi!')}</span>}
+          {data.rank === 1 && <span className="hero-pill">{p.kind === 'class' ? t('👑 Sinfda birinchi!') : t('👑 Guruhda birinchi!')}</span>}
           {data.pendingCoins > 0 && <span className="hero-pill">{t("⏳ {0} coin so'rovda", data.pendingCoins)}</span>}
         </div>
         {next && (
@@ -81,12 +99,7 @@ export function StudentHome() {
         )}
       </div>
 
-      <div className="grid grid-4" style={{ marginBottom: 18 }}>
-        <Stat icon={CalendarCheck} tone="primary" label={t('Davomat')} value={data.attendance.rate != null ? `${data.attendance.rate}%` : '—'} hint={t('Oxirgi 30 kun')} />
-        <Stat icon={Star} tone="primary" label={t('Faollik')} value={data.activityAvg != null ? `${data.activityAvg}/5` : '—'} hint={t("O'rtacha baho")} />
-        <Stat icon={TrendingUp} tone="coin" label={t('Shu oy')} value={`+${data.month.coinsEarned}`} hint={t('Topilgan coin')} />
-        <Stat icon={Trophy} tone="primary" label={t('Reyting')} value={`${data.rank}/${data.total}`} hint={t("Guruhdagi o'rin")} />
-      </div>
+      {!data.school && stats}
 
       <div className="grid grid-dash" style={{ marginBottom: 18 }}>
         <div className="card">
@@ -111,7 +124,7 @@ export function StudentHome() {
             </div>
           </div>
         </div>
-        <GroupCard title={t('Mening guruhim')} profile={p} />
+        <GroupCard title={p.kind === 'class' ? t('Mening sinfim') : t('Mening guruhim')} profile={p} />
       </div>
 
       <div className="grid grid-2">

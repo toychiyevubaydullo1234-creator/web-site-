@@ -6,7 +6,7 @@ import { useAuth, useToast } from '../context';
 import { rich, t, tServer } from '../i18n';
 import { Empty, Field, Skeleton, Stat, Switch, fmtTime, useFetch } from '../components/ui';
 
-const TYPE_LABEL = { attendance: t('Davomat'), activity: t('Faollik'), coins: t('Coin'), report: t('Hisobot'), exam: t('Imtihon'), reward: t("Sovg'a"), payment: t("To'lov"), info: t('Xabar') };
+const TYPE_LABEL = { attendance: t('Davomat'), activity: t('Faollik'), coins: t('Coin'), report: t('Hisobot'), exam: t('Imtihon'), reward: t("Sovg'a"), payment: t("To'lov"), mark: t('Baho'), news: t("E'lon"), info: t('Xabar') };
 
 export default function Telegram() {
   const toast = useToast();
@@ -114,7 +114,7 @@ export default function Telegram() {
             <div className="divider" style={{ margin: '18px 0 14px' }} />
             <div className="section-title">{t('Ota-onalar uchun bot buyruqlari')}</div>
             <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              {['📅 Bugun', '🗓 Hafta', '📆 Oy', '🥇 Imtihonlar', '📊 Natijalar', '📈 Reyting', "📋 Ma'lumot", '🏆 Leaderboard', "🎁 Sovg'alar", '🚪 Chiqish'].map((c) => <span key={c} className="badge">{c}</span>)}
+              {['📒 Kundalik', '🏫 Baholar', '📅 Bugun', '🗓 Hafta', '📆 Oy', '🥇 Imtihonlar', '📊 Natijalar', '📈 Reyting', "📋 Ma'lumot", '🏆 Leaderboard', "🎁 Sovg'alar", '🚪 Chiqish'].map((c) => <span key={c} className="badge">{c}</span>)}
             </div>
           </div>
         </div>
@@ -129,10 +129,10 @@ export default function Telegram() {
               <tbody>
                 {logs.map((l) => (
                   <tr key={l.id}>
-                    <td className="subtle" data-label="Vaqt" style={{ whiteSpace: 'nowrap' }}>{fmtTime(l.createdAt)}</td>
-                    <td data-label="O'quvchi" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{l.studentName || '—'}</td>
-                    <td data-label="Turi"><span className="badge primary" style={{ alignSelf: 'flex-start' }}>{TYPE_LABEL[l.type] || l.type}</span></td>
-                    <td data-label="Holat" style={{ alignItems: 'flex-start' }}>{l.status === 'sent' ? <span className="badge present">{t('Yuborildi')}</span> : <span className="badge absent" title={l.error}>{t('Xato')}</span>}</td>
+                    <td className="subtle" data-label={t('Vaqt')} style={{ whiteSpace: 'nowrap' }}>{fmtTime(l.createdAt)}</td>
+                    <td data-label={t("O'quvchi")} style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{l.studentName || '—'}</td>
+                    <td data-label={t('Turi')}><span className="badge primary" style={{ alignSelf: 'flex-start' }}>{TYPE_LABEL[l.type] || l.type}</span></td>
+                    <td data-label={t('Holat')} style={{ alignItems: 'flex-start' }}>{l.status === 'sent' ? <span className="badge present">{t('Yuborildi')}</span> : <span className="badge absent" title={l.error}>{t('Xato')}</span>}</td>
                     <td className="hide-sm hide-xs subtle" style={{ maxWidth: 420, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 12.5 }}>
                       {l.text.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\n+/g, ' · ')}
                     </td>

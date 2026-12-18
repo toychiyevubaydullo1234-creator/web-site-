@@ -60,7 +60,7 @@ export function tServer(message) {
   for (const key of Object.keys(texts)) {
     if (!key.includes('{0}')) continue;
     const m = message.match(new RegExp(`^${key.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\d\}/g, '(.+?)')}$`));
-    if (m && m[1].length < 40) return t(key, ...m.slice(1));
+    if (m && (m[1].length < 40 || key.length > 30)) return t(key, ...m.slice(1).map(tServer)); // ichidagi hafta kuni yoki xabar ham tarjima bo'ladi
   }
   return message;
 }

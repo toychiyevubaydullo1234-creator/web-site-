@@ -6,6 +6,7 @@ import { api } from '../api';
 import { firstName } from '../accounts';
 import { useAuth } from '../context';
 import { PaymentBanner } from '../components/Payment';
+import { LessonsCard, NewsCard, TermLink, classTitle } from '../components/School';
 import { Avatar, Empty, STATUS, STATUS_ICON, Skeleton, Stat, fmtDate, fmtDateLong, monthLabel, shiftDate, shiftMonth, useFetch, weekdayShort } from '../components/ui';
 import { GroupCard, useReturn } from './StudentPages';
 
@@ -45,11 +46,11 @@ export function ParentCabinet() {
 
   if (!kids) return error ? <LoadError error={error} retry={reload} /> : <Skeleton h={220} style={{ borderRadius: 22 }} />;
   if (!child) {
-    return <div className="card"><Empty icon={UsersRound} title={t('Farzandingiz hali ulanmagan')} text={t("O'quv markaz administratoriga ayting: u hisobingizga farzandingizni biriktiradi.")} /></div>;
+    return <div className="card"><Empty icon={UsersRound} title={t('Farzandingiz hali ulanmagan')} text={t('Administratorga ayting: u hisobingizga farzandingizni biriktiradi.')} /></div>;
   }
   return (
     <>
-      {pathname === '/' && kids.map((k) => <PaymentBanner key={k.id} payment={k.payment} name={kids.length > 1 ? k.name : ''} />)}
+      {pathname === '/' && kids.map((k) => <PaymentBanner key={k.id} payment={k.payment} name={kids.length > 1 ? k.name : ''} child={k.id} />)}
       {kids.length > 1 && (
         <div className="chips kid-switch" role="group" aria-label={t('Farzandni tanlash')}>
           {kids.map((k) => (
@@ -121,7 +122,17 @@ export function ParentHome() {
   const now = days.find((d) => d.date === today);
   const last = days.find((d) => d.status);
   const isNow = now?.status;
-  const off = lessonOn(p.schedule || '', today) === false;
+  // Maktabda dars jadvaldan bilinadi, guruhda esa erkin yozilgan «Du / Cho / Ju» matnidan
+  const off = data.school ? !data.school.today.lessons.length : lessonOn(p.schedule || '', today) === false;
+
+  const stats = (
+    <div className="grid grid-4 kid-stats">
+      <Link to="/attendance"><Stat icon={CalendarCheck} tone="primary" label={t('Davomat')} value={data.attendance.rate != null ? `${data.attendance.rate}%` : '—'} hint={t('Oxirgi 30 kun')} /></Link>
+      <Link to="/attendance"><Stat icon={Star} tone="primary" label={t('Faollik')} value={data.activityAvg != null ? `${data.activityAvg}/5` : '—'} hint={t("O'rtacha baho")} /></Link>
+      <Link to="/rating"><Stat icon={Trophy} tone="primary" label={t('Reyting')} value={data.rank ? t("{0}-o'rin", data.rank) : '—'} hint={t("{0} o'quvchi ichida", data.total)} /></Link>
+      <Link to="/rating"><Stat icon={Coins} tone="coin" label={t('Coinlar')} value={data.coins} hint={t('Shu oy +{0}', data.month.coinsEarned)} /></Link>
+    </div>
+  );
 
   return (
     <>
@@ -129,7 +140,7 @@ export function ParentHome() {
         <p>{t('Assalomu alaykum, {0}!', firstName(user.name))}</p>
         <div className="kid-who">
           <Avatar name={p.name} size="lg" />
-          <div><h1>{p.name}</h1><span>{p.groupName || t('Guruhsiz')}</span></div>
+          <div><h1>{p.name}</h1><span>{p.kind === 'class' ? classTitle(p.groupName) : p.groupName || t('Guruhsiz')}</span></div>
         </div>
         <div className="kid-today">
           {isNow ? <Mark status={isNow} /> : <i className="mark blue">{off ? <CalendarDays size={20} /> : <Clock size={20} />}</i>}
@@ -141,12 +152,13 @@ export function ParentHome() {
         </div>
       </section>
 
-      <div className="grid grid-4 kid-stats">
-        <Link to="/attendance"><Stat icon={CalendarCheck} tone="primary" label={t('Davomat')} value={data.attendance.rate != null ? `${data.attendance.rate}%` : '—'} hint={t('Oxirgi 30 kun')} /></Link>
-        <Link to="/attendance"><Stat icon={Star} tone="primary" label={t('Faollik')} value={data.activityAvg != null ? `${data.activityAvg}/5` : '—'} hint={t("O'rtacha baho")} /></Link>
-        <Link to="/rating"><Stat icon={Trophy} tone="primary" label={t('Reyting')} value={data.rank ? t("{0}-o'rin", data.rank) : '—'} hint={t("{0} o'quvchi ichida", data.total)} /></Link>
-        <Link to="/rating"><Stat icon={Coins} tone="coin" label={t('Coinlar')} value={data.coins} hint={t('Shu oy +{0}', data.month.coinsEarned)} /></Link>
-      </div>
+      <NewsCard news={data.news} />
+      {data.school ? (
+        <div className="grid school-home">
+          <LessonsCard school={data.school} today={today} />
+          <div className="stack-v"><TermLink school={data.school} />{stats}</div>
+        </div>
+      ) : stats}
 
       {botUsername && !data.inBot && (
         <div className="card tg-card tg-promo">
@@ -175,7 +187,7 @@ export function ParentHome() {
               </div>
             </div>
           )}
-          <GroupCard title={t("Guruh va o'qituvchi")} profile={p} phone />
+          <GroupCard title={p.kind === 'class' ? t('Sinf va sinf rahbari') : t("Guruh va o'qituvchi")} profile={p} phone />
           {next && (
             <div className="card">
               <div className="card-head"><div><h2>{t("Keyingi sovg'a")}</h2></div></div>

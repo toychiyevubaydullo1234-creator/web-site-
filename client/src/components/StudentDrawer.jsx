@@ -1,20 +1,22 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Check, X, Send, Pencil, Trash2, Phone, Unlink, Star } from 'lucide-react';
 import { t } from '../i18n';
 import { api } from '../api';
 import { useToast } from '../context';
 import { Avatar, Coin, Confirm, Skeleton, StatusBadge, fmtDate, fmtTime, monthName } from './ui';
-import { PaymentBadge } from './Payment';
+import { PaySheet, PaymentBadge, money } from './Payment';
 import { StudentForm } from './Forms';
 import { CredentialsCard } from './Credentials';
 
 export default function StudentDrawer({ studentId, onClose, onChanged }) {
   const toast = useToast();
+  const nav = useNavigate();
   const [s, setS] = useState(null);
   const [tab, setTab] = useState('attendance');
   const [edit, setEdit] = useState(false);
   const [del, setDel] = useState(false);
-  const [unpay, setUnpay] = useState(false);
+  const [pay, setPay] = useState(null); // to'lov qabul qilinayotgan o'quvchi
   const [busy, setBusy] = useState(false);
 
   const load = () => api.get(`/students/${studentId}`).then(setS).catch((e) => { toast.error(e.message); onClose(); });
@@ -41,17 +43,6 @@ export default function StudentDrawer({ studentId, onClose, onChanged }) {
     setBusy(true);
     try { await api.post(`/students/${s.id}/report`); toast.info(t('Hisobot ota-onaga yuborildi')); }
     catch (e) { toast.error(e.message); }
-    finally { setBusy(false); }
-  };
-  const setPaid = async (paid) => {
-    setBusy(true);
-    try {
-      const payment = await api.put('/payments', { studentId: s.id, month: s.payment.month, paid });
-      setS((x) => ({ ...x, payment }));
-      setUnpay(false);
-      toast.success(paid ? t("To'landi deb belgilandi") : t("To'lov bekor qilindi"));
-      onChanged?.();
-    } catch (e) { toast.error(e.message); }
     finally { setBusy(false); }
   };
   const remove = async () => {
@@ -95,10 +86,9 @@ export default function StudentDrawer({ studentId, onClose, onChanged }) {
 
             {s.payment && (
               <div className="pay-line">
-                <div><span>{t('{0} oyligi', monthName(s.payment.month))}</span><PaymentBadge payment={s.payment} /></div>
-                {s.payment.paid
-                  ? <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setUnpay(true)}>{t('Bekor qilish')}</button>
-                  : <button type="button" className="btn btn-pay btn-sm" disabled={busy} onClick={() => setPaid(true)}><Check size={15} />{t("To'landi")}</button>}
+                <div><span>{t('{0} oyligi', monthName(s.payment.month))}</span><PaymentBadge payment={s.payment} />{s.payment.left > 0 && <span className="num">{money(s.payment.left)}</span>}</div>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => nav('/payments', { state: { open: s.id } })}>{t('Tarixi')}</button>
+                {!s.payment.paid && !s.payment.off && <button type="button" className="btn btn-pay btn-sm" onClick={() => setPay({ ...s.payment, id: s.id, name: s.name, groupName: s.groupName })}><Check size={15} />{t("To'landi")}</button>}
               </div>
             )}
 
@@ -181,17 +171,16 @@ export default function StudentDrawer({ studentId, onClose, onChanged }) {
               )}
             </div>
 
-            <div className="row" style={{ gap: 10, marginTop: 'auto' }}>
+            {s.canManage && <div className="row" style={{ gap: 10, marginTop: 'auto' }}>
               <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setEdit(true)}><Pencil size={16} />{t('Tahrirlash')}</button>
               <button className="btn btn-ghost" style={{ color: 'var(--absent)' }} onClick={() => setDel(true)}><Trash2 size={16} />{t("O'chirish")}</button>
-            </div>
+            </div>}
           </>}
         </div>
       </aside>
 
       <StudentForm open={edit} student={s} onClose={() => setEdit(false)} onSaved={() => { load(); onChanged?.(); }} />
-      <Confirm open={unpay} onClose={() => setUnpay(false)} onConfirm={() => setPaid(false)} loading={busy}
-        title={t("To'lovni bekor qilasizmi?")} confirmText={t("Ha, to'lanmagan")} text={s?.payment && t("{0} {1} uchun yana «To'lanmagan» bo'lib qoladi.", s.name, monthName(s.payment.month))} />
+      <PaySheet student={pay} onClose={() => setPay(null)} onSaved={() => { load(); onChanged?.(); }} />
       <Confirm open={del} onClose={() => setDel(false)} onConfirm={remove} loading={busy}
         title={t("O'quvchini o'chirish")} text={s && t("{0} ro'yxatdan o'chiriladi va ota-onasiga xabarlar yuborilmaydi. Davom etasizmi?", s.name)} />
     </>

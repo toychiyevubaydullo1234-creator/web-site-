@@ -16,10 +16,12 @@ export const initials = (name = '') =>
 
 const hash = (s = '') => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-export const todayISO = () => {
-  const d = new Date();
+/** Vaqtdan (ISO yoki Date) shu qurilmadagi kun: 2026-12-17 */
+export const isoDay = (at) => {
+  const d = new Date(at);
   return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
+export const todayISO = () => isoDay(Date.now());
 export const shiftDate = (iso, days) => {
   const d = new Date(iso + 'T12:00:00');
   d.setDate(d.getDate() + days);
@@ -40,7 +42,8 @@ const weekday3 = intl({ weekday: 'short' });
 const monthOnly = intl({ month: 'long' });
 
 export const fmtDate = (iso) => { const d = noon(iso); return own ? `${d.getDate()}-${MONTHS[d.getMonth()]}` : dayMonth(d); };
-export const fmtDateLong = (iso) => { const d = noon(iso); return `${own ? WEEKDAYS[d.getDay()] : capital(weekdayLong(d))}, ${fmtDate(iso)}`; };
+export const weekdayName = (iso) => { const d = noon(iso); return own ? WEEKDAYS[d.getDay()] : capital(weekdayLong(d)); };
+export const fmtDateLong = (iso) => `${weekdayName(iso)}, ${fmtDate(iso)}`;
 export const weekdayShort = (iso) => { const d = noon(iso); return own ? WD_SHORT[d.getDay()] : capital(weekday3(d)); };
 /** Oy nomi: «Dekabr» (yilsiz) */
 export const monthName = (ym) => { const d = noon(`${ym}-01`); return capital(own ? MONTHS[d.getMonth()] : monthOnly(d)); };
@@ -264,14 +267,14 @@ export function Modal({ open, onClose, title, subtitle, children, footer, wide }
   );
 }
 
-export function Confirm({ open, title, text, confirmText = t("O'chirish"), onConfirm, onClose, loading }) {
+export function Confirm({ open, title, text, confirmText = t("O'chirish"), cancelText = t('Bekor qilish'), onConfirm, onClose, loading }) {
   return (
     <Modal
       open={open}
       onClose={onClose}
       title={title}
       footer={<>
-        <button className="btn btn-secondary" onClick={onClose}>{t('Bekor qilish')}</button>
+        <button className="btn btn-secondary" onClick={onClose}>{cancelText}</button>
         <button className="btn btn-danger" onClick={onConfirm} disabled={loading}>
           {loading ? <span className="spinner" /> : confirmText}
         </button>

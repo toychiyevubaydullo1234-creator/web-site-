@@ -2,7 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { data, save, uid, makeLogin, makePassword } from './db.js';
 import { requireAdmin, signToken, tooManyAttempts, registerFail, clearFails } from './auth.js';
-import { childrenOf } from './services.js';
+import { childrenOf, isClass } from './services.js';
 
 /*
  * Hisoblar: login va parolni faqat administrator qo'yadi va almashtiradi.
@@ -145,7 +145,9 @@ function userView(u, meId) {
     };
   }
   if (u.role !== 'teacher') return view;
-  const groupIds = new Set(data.groups.filter((g) => g.teacherId === u.id && isActive(g)).map((g) => g.id));
+  // O'z guruhlari, rahbar bo'lgan sinfi va fan o'tadigan sinflari
+  const courses = data.courses.filter((c) => c.teacherId === u.id && isActive(c));
+  const groupIds = new Set(data.groups.filter((g) => isActive(g) && (g.teacherId === u.id || courses.some((c) => c.groupId === g.id))).map((g) => g.id));
   return {
     ...view,
     subject: u.subject || '',
@@ -159,7 +161,7 @@ function studentView(s) {
   return {
     id: s.id, role: 'student', name: s.name, login: s.login, phone: s.phone || '',
     hasPassword: !!s.passwordHash, createdAt: s.createdAt, self: false,
-    groupId: g?.id || null, groupName: g?.name || '', parentCount: (s.parents || []).length,
+    groupId: g?.id || null, groupName: g?.name || '', kind: isClass(g) ? 'class' : 'group', parentCount: (s.parents || []).length,
     parentName: s.parentName || '', parentPhone: s.parentPhone || '',
   };
 }
@@ -220,6 +222,24 @@ r.post('/', wrap(async (req, res) => {
   res.status(201).json({ account, credentials: { login: account.login, password } });
 }));
 
+/** Ro'yxat bilan qo'shish: butun sinf bir yo'la. Har biriga login va parol tayyorlanadi, parollar faqat shu javobda ko'rinadi */
+r.post('/bulk', wrap(async (req, res) => {
+  const names = [...new Set((Array.isArray(req.body.names) ? req.body.names : []).map((x) => clean(x).replace(/\s+/g, ' ')).filter(Boolean))];
+  if (!names.length) throw new UserError("Kamida bitta ism yozing");
+  if (names.length > 40) throw new UserError("Bir yo'la 40 tagacha o'quvchi qo'shiladi");
+  // Ro'yxat adashib ikkinchi marta yuborilsa, o'sha o'quvchilar takrorlanmaydi
+  const here = new Set(data.students.filter((s) => isActive(s) && s.groupId === req.body.groupId).map((s) => s.name.toLowerCase()));
+  const fresh = names.filter((name) => !here.has(name.toLowerCase()));
+  if (!fresh.length) throw new UserError("Bu o'quvchilar ro'yxatda allaqachon bor", 409);
+  const list = [];
+  for (const name of fresh) {
+    const { record, password } = await createStudent({ name, groupId: req.body.groupId }, { credentials: true });
+    list.push({ id: record.id, name: record.name, login: record.login, password });
+  }
+  save();
+  res.status(201).json({ groupName: groupNameOf(data.students.find((s) => s.id === list[0].id)), list, skipped: names.length - fresh.length });
+}));
+
 /** Xodim yoki ota-ona ma'lumotlari. O'quvchi ma'lumotlari /students/:id orqali o'zgaradi */
 r.put('/:id', (req, res) => {
   const { role, record } = findAccount(req.params.id);
@@ -268,7 +288,7 @@ r.delete('/:id', (req, res) => {
     record.linkCode = null;
   } else {
     record.username = `${record.username}#deleted-${Date.now()}`;
-    data.groups.forEach((g) => { if (g.teacherId === record.id) g.teacherId = null; });
+    for (const x of [...data.groups, ...data.courses]) if (x.teacherId === record.id) x.teacherId = null;
     if (role === 'parent') syncBotLinks(record, []);
   }
   save();

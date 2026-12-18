@@ -9,12 +9,16 @@ import studentRoutes from './student-routes.js';
 import parentRoutes from './parent-routes.js';
 import paymentRoutes from './payments.js';
 import noticeRoutes from './notices.js';
+import schoolRoutes from './school-routes.js';
+import newsRoutes from './news.js';
 import accountRoutes, { createStudent, studentsWithoutPassword } from './accounts.js';
 import {
   groupStudents, leaderboard, rankOf, attendanceStats, avgActivity,
-  findAttendance, findActivity, coinsOnDate, canAccessGroup, visibleGroups,
-  groupExams, availableCoins, parentsOf, paymentOf,
+  findAttendance, findActivity, coinsOnDate, canAccessGroup, canSeeGroup, visibleGroups,
+  groupExams, availableCoins, childrenOf, parentsOf, isClass,
 } from './services.js';
+import { groupFee, ownFee, paymentOf, readAmount, setFee } from './billing.js';
+import { classOf, coursesOf, dropCourses } from './school.js';
 import * as tg from './telegram.js';
 
 const r = Router();
@@ -47,13 +51,23 @@ r.post('/auth/login', wrap(async (req, res) => {
 
 r.use(requireAuth);
 
+/** Menyuda qaysi bo'limlar chiqadi: maktab (sinflar), markaz (guruhlar) */
+function areasOf(req) {
+  const { user } = req;
+  if (user.role === 'admin') return { school: true, center: true };
+  const groups = user.role === 'teacher' ? visibleGroups(user) : (req.student ? [req.student] : childrenOf(user)).map((s) => data.groups.find((g) => g.id === s.groupId)).filter(Boolean);
+  const school = groups.some(isClass);
+  return { school, center: !school || groups.some((g) => !isClass(g)) };
+}
+
 r.get('/auth/me', (req, res) => {
   const botUsername = data.settings.botUsername || '';
+  const areas = areasOf(req);
   if (req.user.role === 'student') {
     const g = data.groups.find((x) => x.id === req.student.groupId);
-    return res.json({ user: { id: req.student.id, role: 'student', name: req.student.name, username: req.student.login, groupName: g?.name }, botUsername });
+    return res.json({ user: { id: req.student.id, role: 'student', name: req.student.name, username: req.student.login, groupName: g?.name, ...areas }, botUsername });
   }
-  res.json({ user: publicUser(req.user), botUsername });
+  res.json({ user: { ...publicUser(req.user), ...areas }, botUsername });
 });
 
 r.use('/notices', noticeRoutes);
@@ -65,13 +79,15 @@ r.use(requireStaff);
 
 r.use('/accounts', accountRoutes);
 r.use('/payments', paymentRoutes);
+r.use('/school', schoolRoutes);
+r.use('/news', newsRoutes);
 
 r.put('/auth/me', (req, res) => {
   const { name, newPassword } = req.body;
   if (newPassword !== undefined) return bad(res, "Login va parolni administrator «Hisoblar» bo'limida almashtiradi", 403);
   if (name) req.user.name = clean(name);
   save();
-  res.json({ user: publicUser(req.user) });
+  res.json({ user: { ...publicUser(req.user), ...areasOf(req) } });
 });
 
 /* ───────────────────────── Dashboard ───────────────────────── */
@@ -110,7 +126,8 @@ r.get('/dashboard', (req, res) => {
 
   res.json({
     counts: {
-      groups: groups.length,
+      groups: groups.filter((g) => !isClass(g)).length,
+      classes: groups.filter(isClass).length,
       students: students.length,
       teachers: req.user.role === 'admin' ? data.users.filter((u) => u.role === 'teacher' && u.active !== false).length : null,
       linkedParents: students.filter((s) => (s.parents || []).length).length,
@@ -127,11 +144,20 @@ r.get('/dashboard', (req, res) => {
     recentCoins,
     bot: tg.botStatus(),
     // To'lovni faqat admin ko'radi
-    payments: req.user.role === 'admin' ? { month: d.slice(0, 7), paid: students.filter((s) => paymentOf(s.id).paid).length, total: students.length } : null,
+    payments: req.user.role === 'admin' ? payStats(students) : null,
     pendingRedemptions: req.user.role === 'admin' ? data.redemptions.filter((x) => x.status === 'pending').length : 0,
     noPassword: req.user.role === 'admin' ? studentsWithoutPassword() : 0,
   });
 });
+
+function payStats(students) {
+  const rows = students.map((s) => paymentOf(s)).filter((p) => !p.off);
+  return {
+    month: today().slice(0, 7), total: rows.length, paid: rows.filter((p) => p.paid).length,
+    got: rows.reduce((a, p) => a + p.sum, 0), left: rows.reduce((a, p) => a + p.left, 0),
+    pending: new Set(data.payments.filter((p) => p.status === 'pending').map((p) => p.id)).size,
+  };
+}
 
 /* Guruhga o'qituvchi biriktirish ro'yxati. Qo'shish va tahrirlash — accounts.js da */
 r.get('/teachers', (req, res) => {
@@ -141,11 +167,16 @@ r.get('/teachers', (req, res) => {
 
 /* ───────────────────────── Guruhlar ───────────────────────── */
 
-const groupView = (g) => {
+/** Narxni faqat admin ko'radi. canManage: sinfda fan o'tadigan o'qituvchi ko'radi, lekin o'zgartirmaydi */
+const groupView = (g, user) => {
   const students = groupStudents(g.id);
   const t = data.users.find((u) => u.id === g.teacherId);
+  const { fees, ...rest } = g;
   return {
-    ...g,
+    ...rest,
+    kind: isClass(g) ? 'class' : 'group',
+    canManage: canAccessGroup(user, g.id),
+    ...(user.role === 'admin' && { fee: groupFee(g) }),
     teacherName: t && t.active !== false ? t.name : null,
     studentCount: students.length,
     linkedCount: students.filter((s) => (s.parents || []).length).length,
@@ -153,12 +184,19 @@ const groupView = (g) => {
   };
 };
 
-r.get('/groups', (req, res) => res.json(visibleGroups(req.user).map(groupView)));
+r.get('/groups', (req, res) => res.json(visibleGroups(req.user).map((g) => groupView(g, req.user))));
+
+/** manage: o'zgartirish huquqi kerak (admin, guruh o'qituvchisi, sinf rahbari), aks holda ko'rish va belgilash yetadi */
+function findGroup(req, res, manage = false) {
+  const g = data.groups.find((x) => x.id === req.params.id && x.active !== false);
+  if (!g || !(manage ? canAccessGroup : canSeeGroup)(req.user, g.id)) { bad(res, 'Guruh topilmadi', 404); return null; }
+  return g;
+}
 
 r.get('/groups/:id', (req, res) => {
-  const g = data.groups.find((x) => x.id === req.params.id && x.active !== false);
-  if (!g || !canAccessGroup(req.user, g.id)) return bad(res, 'Guruh topilmadi', 404);
-  res.json(groupView(g));
+  const g = findGroup(req, res);
+  if (!g) return;
+  res.json(groupView(g, req.user));
 });
 
 function groupPayload(body, user, existing) {
@@ -176,29 +214,41 @@ function groupPayload(body, user, existing) {
   return out;
 }
 
+/** Formadagi oylik narx: faqat admindan qabul qilinadi. undefined — o'zgarmaydi, NaN — xato */
+const feeFrom = (req) => (req.user.role === 'admin' && req.body.fee !== undefined ? readAmount(req.body.fee) : undefined);
+
 r.post('/groups', (req, res) => {
   const payload = groupPayload(req.body, req.user);
+  const fee = feeFrom(req);
   if (!payload.name) return bad(res, 'Guruh nomi majburiy');
+  if (Number.isNaN(fee)) return bad(res, "Summa noto'g'ri");
   const g = { id: uid(), color: 'indigo', createdAt: new Date().toISOString(), ...payload };
+  if (fee) setFee(g, fee);
   data.groups.push(g);
   save();
-  res.status(201).json(groupView(g));
+  res.status(201).json(groupView(g, req.user));
 });
 
 r.put('/groups/:id', (req, res) => {
-  const g = data.groups.find((x) => x.id === req.params.id && x.active !== false);
-  if (!g || !canAccessGroup(req.user, g.id)) return bad(res, 'Guruh topilmadi', 404);
+  const g = findGroup(req, res, true);
+  if (!g) return;
+  if (isClass(g)) return bad(res, "Sinf ma'lumotlarini administrator «Maktab» bo'limida o'zgartiradi", 403);
   const payload = groupPayload(req.body, req.user, g);
+  const fee = feeFrom(req);
   if (payload.name === '') return bad(res, "Guruh nomi bo'sh bo'lmasin");
+  if (Number.isNaN(fee)) return bad(res, "Summa noto'g'ri");
   Object.assign(g, payload);
+  if (fee !== undefined && (fee || null) !== groupFee(g)) setFee(g, fee || null);
   save();
-  res.json(groupView(g));
+  res.json(groupView(g, req.user));
 });
 
 r.delete('/groups/:id', (req, res) => {
-  const g = data.groups.find((x) => x.id === req.params.id && x.active !== false);
-  if (!g || !canAccessGroup(req.user, g.id)) return bad(res, 'Guruh topilmadi', 404);
+  const g = findGroup(req, res, true);
+  if (!g) return;
+  if (isClass(g) && req.user.role !== 'admin') return bad(res, 'Faqat admin uchun', 403);
   if (groupStudents(g.id).length) return bad(res, "Avval guruhdagi o'quvchilarni boshqa guruhga o'tkazing yoki o'chiring");
+  if (isClass(g)) dropCourses(coursesOf(g.id));
   g.active = false;
   save();
   res.json({ ok: true });
@@ -206,8 +256,8 @@ r.delete('/groups/:id', (req, res) => {
 
 /* Dars jurnali: bitta sana uchun davomat + faollik + coin */
 r.get('/groups/:id/journal', (req, res) => {
-  const g = data.groups.find((x) => x.id === req.params.id && x.active !== false);
-  if (!g || !canAccessGroup(req.user, g.id)) return bad(res, 'Guruh topilmadi', 404);
+  const g = findGroup(req, res);
+  if (!g) return;
   const date = isDate(req.query.date) ? req.query.date : today();
   const lb = leaderboard(g.id);
   const rows = groupStudents(g.id)
@@ -224,12 +274,12 @@ r.get('/groups/:id/journal', (req, res) => {
       activity: findActivity(s.id, date)?.score || null,
       coinsToday: coinsOnDate(s.id, date),
     }));
-  res.json({ date, group: groupView(g), rows });
+  res.json({ date, group: groupView(g, req.user), rows });
 });
 
 r.get('/groups/:id/leaderboard', (req, res) => {
-  const g = data.groups.find((x) => x.id === req.params.id && x.active !== false);
-  if (!g || !canAccessGroup(req.user, g.id)) return bad(res, 'Guruh topilmadi', 404);
+  const g = findGroup(req, res);
+  if (!g) return;
   res.json(leaderboard(g.id).map((row) => ({
     ...row,
     attendanceRate: attendanceStats(row.id, 30).rate,
@@ -239,8 +289,8 @@ r.get('/groups/:id/leaderboard', (req, res) => {
 
 /* Oylik davomat matritsasi */
 r.get('/groups/:id/history', (req, res) => {
-  const g = data.groups.find((x) => x.id === req.params.id && x.active !== false);
-  if (!g || !canAccessGroup(req.user, g.id)) return bad(res, 'Guruh topilmadi', 404);
+  const g = findGroup(req, res);
+  if (!g) return;
   const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : today().slice(0, 7);
   const students = groupStudents(g.id).slice().sort((a, b) => a.name.localeCompare(b.name));
   const ids = new Set(students.map((s) => s.id));
@@ -265,8 +315,8 @@ r.get('/groups/:id/history', (req, res) => {
 
 /* Barchani "keldi" qilish */
 r.post('/groups/:id/attendance/bulk', (req, res) => {
-  const g = data.groups.find((x) => x.id === req.params.id && x.active !== false);
-  if (!g || !canAccessGroup(req.user, g.id)) return bad(res, 'Guruh topilmadi', 404);
+  const g = findGroup(req, res);
+  if (!g) return;
   const date = isDate(req.body.date) ? req.body.date : today();
   const status = ['present', 'excused', 'absent'].includes(req.body.status) ? req.body.status : 'present';
   const onlyEmpty = req.body.onlyEmpty !== false;
@@ -285,8 +335,8 @@ r.post('/groups/:id/attendance/bulk', (req, res) => {
 
 /* Kunlik hisobotni barcha ota-onalarga yuborish */
 r.post('/groups/:id/report', (req, res) => {
-  const g = data.groups.find((x) => x.id === req.params.id && x.active !== false);
-  if (!g || !canAccessGroup(req.user, g.id)) return bad(res, 'Guruh topilmadi', 404);
+  const g = findGroup(req, res);
+  if (!g) return;
   if (!tg.botStatus().hasToken) return bad(res, 'Telegram bot sozlanmagan. Admin paneldan bot tokenini kiriting.');
   const date = isDate(req.body.date) ? req.body.date : today();
   let messages = 0, students = 0;
@@ -299,27 +349,29 @@ r.post('/groups/:id/report', (req, res) => {
 
 /* ───────────────────────── O'quvchilar ───────────────────────── */
 
-/** user berilsa va u admin bo'lsa, joriy oy to'lovi ham qo'shiladi (o'qituvchiga ko'rsatilmaydi) */
-const studentView = (s, user) => {
+/** Admin joriy oy to'lovi va o'quvchining o'z narxini ham ko'radi, o'qituvchiga ular berilmaydi */
+const studentView = (s, user, board) => {
   const g = data.groups.find((x) => x.id === s.groupId);
-  const { passwordHash, pwVersion, linkCode, noticesSeenAt, ...rest } = s;
+  const { passwordHash, pwVersion, linkCode, noticesSeenAt, fees, ...rest } = s;
   return {
     ...rest,
-    ...(user?.role === 'admin' && { payment: paymentOf(s.id) }),
+    ...(user.role === 'admin' && { payment: paymentOf(s), ownFee: ownFee(s) }),
+    school: !!classOf(s),
+    canManage: canAccessGroup(user, s.groupId),
     hasPassword: !!passwordHash,
     availableCoins: availableCoins(s),
     coins: s.coins || 0,
     parents: s.parents || [],
     groupName: g?.name || null,
-    ...rankOf(s),
+    ...rankOf(s, board),
     attendance: attendanceStats(s.id, 30),
     activityAvg: avgActivity(s.id, 30),
   };
 };
 
-function findStudent(req, res) {
+function findStudent(req, res, manage = false) {
   const s = data.students.find((x) => x.id === req.params.id && x.active !== false);
-  if (!s || !canAccessGroup(req.user, s.groupId)) { bad(res, "O'quvchi topilmadi", 404); return null; }
+  if (!s || !(manage ? canAccessGroup : canSeeGroup)(req.user, s.groupId)) { bad(res, "O'quvchi topilmadi", 404); return null; }
   return s;
 }
 
@@ -327,7 +379,8 @@ r.get('/students', (req, res) => {
   const gIds = new Set(visibleGroups(req.user).map((g) => g.id));
   let list = data.students.filter((s) => s.active !== false && gIds.has(s.groupId));
   if (req.query.groupId) list = list.filter((s) => s.groupId === req.query.groupId);
-  res.json(list.map((s) => studentView(s, req.user)).sort((a, b) => a.name.localeCompare(b.name)));
+  const boards = new Map([...gIds].map((id) => [id, leaderboard(id)]));
+  res.json(list.map((s) => studentView(s, req.user, boards.get(s.groupId))).sort((a, b) => a.name.localeCompare(b.name)));
 });
 
 r.get('/students/:id', (req, res) => {
@@ -337,7 +390,8 @@ r.get('/students/:id', (req, res) => {
   const act = data.activity.filter((a) => a.studentId === s.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
   const coins = data.coinTx.filter((t) => t.studentId === s.id).slice(-50).reverse()
     .map((t) => ({ ...t, by: data.users.find((u) => u.id === t.teacherId)?.name }));
-  const notifications = data.notifications.filter((n) => n.studentId === s.id).slice(0, 20);
+  // Ota-onaga ketgan to'lov xabarlarida summa bor: ularni faqat admin ko'radi
+  const notifications = data.notifications.filter((n) => n.studentId === s.id && (req.user.role === 'admin' || n.type !== 'payment')).slice(0, 20);
   res.json({
     ...studentView(s, req.user),
     ...(req.user.role === 'admin' && { parentAccounts: parentsOf(s).map((u) => ({ id: u.id, name: u.name, login: u.username })) }),
@@ -350,11 +404,11 @@ r.post('/students', wrap(async (req, res) => {
   const { record, password } = await createStudent(req.body, { credentials: req.user.role === 'admin' });
   save();
   // Parol faqat bir marta va faqat adminga ko'rsatiladi
-  res.status(201).json({ ...studentView(record), ...(password && { credentials: { login: record.login, password } }) });
+  res.status(201).json({ ...studentView(record, req.user), ...(password && { credentials: { login: record.login, password } }) });
 }));
 
 r.put('/students/:id', (req, res) => {
-  const s = findStudent(req, res);
+  const s = findStudent(req, res, true);
   if (!s) return;
   const b = req.body;
   if (b.name !== undefined) s.name = clean(b.name) || s.name;
@@ -367,11 +421,11 @@ r.put('/students/:id', (req, res) => {
     s.groupId = b.groupId;
   }
   save();
-  res.json(studentView(s));
+  res.json(studentView(s, req.user));
 });
 
 r.delete('/students/:id', (req, res) => {
-  const s = findStudent(req, res);
+  const s = findStudent(req, res, true);
   if (!s) return;
   s.active = false;
   s.linkCode = null;
@@ -380,11 +434,11 @@ r.delete('/students/:id', (req, res) => {
 });
 
 r.delete('/students/:id/parents/:chatId', (req, res) => {
-  const s = findStudent(req, res);
+  const s = findStudent(req, res, true);
   if (!s) return;
   s.parents = (s.parents || []).filter((p) => String(p.chatId) !== req.params.chatId);
   save();
-  res.json(studentView(s));
+  res.json(studentView(s, req.user));
 });
 
 r.post('/students/:id/report', (req, res) => {
@@ -401,7 +455,7 @@ r.post('/students/:id/report', (req, res) => {
 r.put('/attendance', (req, res) => {
   const { studentId, date, status, note } = req.body;
   const s = data.students.find((x) => x.id === studentId && x.active !== false);
-  if (!s || !canAccessGroup(req.user, s.groupId)) return bad(res, "O'quvchi topilmadi", 404);
+  if (!s || !canSeeGroup(req.user, s.groupId)) return bad(res, "O'quvchi topilmadi", 404);
   if (!isDate(date)) return bad(res, "Sana noto'g'ri");
   if (date > today()) return bad(res, 'Kelajak sana uchun davomat belgilab bo\'lmaydi');
   let rec = findAttendance(s.id, date);
@@ -428,7 +482,7 @@ r.put('/activity', (req, res) => {
   const { studentId, date } = req.body;
   const score = req.body.score === null ? null : Number(req.body.score);
   const s = data.students.find((x) => x.id === studentId && x.active !== false);
-  if (!s || !canAccessGroup(req.user, s.groupId)) return bad(res, "O'quvchi topilmadi", 404);
+  if (!s || !canSeeGroup(req.user, s.groupId)) return bad(res, "O'quvchi topilmadi", 404);
   if (!isDate(date)) return bad(res, "Sana noto'g'ri");
   let rec = findActivity(s.id, date);
   if (score === null) {
@@ -453,7 +507,7 @@ r.post('/coins', (req, res) => {
   const { studentId } = req.body;
   const amount = Math.trunc(Number(req.body.amount));
   const s = data.students.find((x) => x.id === studentId && x.active !== false);
-  if (!s || !canAccessGroup(req.user, s.groupId)) return bad(res, "O'quvchi topilmadi", 404);
+  if (!s || !canSeeGroup(req.user, s.groupId)) return bad(res, "O'quvchi topilmadi", 404);
   if (!amount || Math.abs(amount) > 1000) return bad(res, "Coin miqdori noto'g'ri");
   const reason = clean(req.body.reason, 120);
   const tx = { id: uid(), studentId: s.id, groupId: s.groupId, amount, reason, teacherId: req.user.id, createdAt: new Date().toISOString() };
@@ -479,18 +533,18 @@ const examView = (e) => {
 
 function findExam(req, res) {
   const e = data.exams.find((x) => x.id === req.params.id && x.active !== false);
-  if (!e || !canAccessGroup(req.user, e.groupId)) { bad(res, 'Imtihon topilmadi', 404); return null; }
+  if (!e || !canSeeGroup(req.user, e.groupId)) { bad(res, 'Imtihon topilmadi', 404); return null; }
   return e;
 }
 
 r.get('/groups/:id/exams', (req, res) => {
-  if (!canAccessGroup(req.user, req.params.id)) return bad(res, 'Guruh topilmadi', 404);
+  if (!canSeeGroup(req.user, req.params.id)) return bad(res, 'Guruh topilmadi', 404);
   res.json(groupExams(req.params.id).map(examView));
 });
 
 r.post('/groups/:id/exams', (req, res) => {
-  const g = data.groups.find((x) => x.id === req.params.id && x.active !== false);
-  if (!g || !canAccessGroup(req.user, g.id)) return bad(res, 'Guruh topilmadi', 404);
+  const g = findGroup(req, res);
+  if (!g) return;
   const title = clean(req.body.title, 100);
   const maxScore = Number(req.body.maxScore) || 100;
   if (!title) return bad(res, 'Imtihon nomi majburiy');

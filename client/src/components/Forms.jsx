@@ -4,6 +4,17 @@ import { api } from '../api';
 import { useAuth, useToast } from '../context';
 import { Field, GROUP_COLORS, Modal } from './ui';
 import { CredentialsModal } from './Credentials';
+import { digits, shownDigits } from './Payment';
+
+/** Guruh tanlash ro'yxati: maktab sinflari va markaz guruhlari alohida */
+export function GroupOptions({ groups }) {
+  const option = (g) => <option key={g.id} value={g.id}>{g.name}</option>;
+  const order = (a, b) => a.name.localeCompare(b.name, 'uz', { numeric: true });
+  const classes = groups.filter((g) => g.kind === 'class').sort(order);
+  const rest = groups.filter((g) => g.kind !== 'class').sort(order);
+  if (!classes.length || !rest.length) return [...classes, ...rest].map(option);
+  return <><optgroup label={t('Sinflar')}>{classes.map(option)}</optgroup><optgroup label={t('Guruhlar')}>{rest.map(option)}</optgroup></>;
+}
 
 export function GroupForm({ open, onClose, group, onSaved }) {
   const { isAdmin } = useAuth();
@@ -18,7 +29,7 @@ export function GroupForm({ open, onClose, group, onSaved }) {
     setError('');
     setF({
       name: group?.name || '', subject: group?.subject || '', schedule: group?.schedule || '',
-      room: group?.room || '', color: group?.color || 'indigo', teacherId: group?.teacherId || '',
+      room: group?.room || '', color: group?.color || 'indigo', teacherId: group?.teacherId || '', fee: group?.fee ?? '',
     });
     if (isAdmin) api.get('/teachers').then(setTeachers).catch(() => {});
   }, [open, group, isAdmin]);
@@ -31,7 +42,8 @@ export function GroupForm({ open, onClose, group, onSaved }) {
     setError('');
     try {
       const payload = { ...f };
-      if (!isAdmin) delete payload.teacherId;
+      if (!isAdmin) { delete payload.teacherId; delete payload.fee; }
+      if (payload.fee === '') payload.fee = null;
       const saved = group ? await api.put(`/groups/${group.id}`, payload) : await api.post('/groups', payload);
       toast.success(group ? t('Guruh yangilandi') : t("Yangi guruh qo'shildi"));
       onSaved?.(saved);
@@ -64,7 +76,12 @@ export function GroupForm({ open, onClose, group, onSaved }) {
           <input className="input" value={f.schedule || ''} onChange={set('schedule')} placeholder={t('Du / Cho / Ju · 14:00')} />
         </Field>
         {isAdmin && (
-          <Field label={t("O'qituvchi")} className="full">
+          <Field label={t("Oylik to'lov, so'm")}>
+            <input className="input num" inputMode="numeric" value={shownDigits(f.fee)} onChange={(e) => setF((x) => ({ ...x, fee: digits(e.target.value) }))} placeholder="0" autoComplete="off" />
+          </Field>
+        )}
+        {isAdmin && (
+          <Field label={t("O'qituvchi")}>
             <select className="select" value={f.teacherId || ''} onChange={set('teacherId')}>
               <option value="">{t('— Biriktirilmagan —')}</option>
               {teachers.map((x) => <option key={x.id} value={x.id}>{x.name}{x.subject ? ` · ${x.subject}` : ''}</option>)}
@@ -101,7 +118,8 @@ export function StudentForm({ open, onClose, student, defaultGroupId, onSaved })
       phone: student?.phone || '', parentName: student?.parentName || '', parentPhone: student?.parentPhone || '',
       birthDate: student?.birthDate || '', note: student?.note || '',
     });
-    api.get('/groups').then((g) => {
+    api.get('/groups').then((all) => {
+      const g = all.filter((x) => x.canManage);
       setGroups(g);
       setF((x) => (x.groupId || !g.length ? x : { ...x, groupId: g[0].id }));
     }).catch(() => {});
@@ -139,10 +157,10 @@ export function StudentForm({ open, onClose, student, defaultGroupId, onSaved })
         <Field label={t('Ism familiya *')}>
           <input className="input" value={f.name || ''} onChange={set('name')} placeholder="Ali Valiyev" required autoFocus />
         </Field>
-        <Field label={t('Guruh *')}>
+        <Field label={groups.some((g) => g.kind === 'class') ? t('Guruh yoki sinf *') : t('Guruh *')}>
           <select className="select" value={f.groupId || ''} onChange={set('groupId')} required>
             <option value="" disabled>{t('Guruhni tanlang')}</option>
-            {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            <GroupOptions groups={groups} />
           </select>
         </Field>
         <Field label={t('Telefon raqami')}>

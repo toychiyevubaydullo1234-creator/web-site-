@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { data, save, uid } from './db.js';
 import { requireStudent } from './auth.js';
 import { studentExamResults, activeRewards, availableCoins } from './services.js';
-import { groupRating, overview } from './cabinet.js';
+import { cabinetRoutes, groupRating, overview } from './cabinet.js';
 import * as tg from './telegram.js';
 
 /** O'quvchi kabineti: faqat o'z ma'lumotlarini ko'radi */
@@ -14,6 +14,8 @@ r.get('/overview', (req, res) => res.json(overview(req.student)));
 r.get('/leaderboard', (req, res) => res.json(groupRating(req.student)));
 
 r.get('/exams', (req, res) => res.json(studentExamResults(req.student)));
+
+cabinetRoutes(r);
 
 r.get('/rewards', (req, res) => {
   const s = req.student;

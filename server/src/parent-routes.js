@@ -1,15 +1,17 @@
 import { Router } from 'express';
 import { today } from './db.js';
 import { requireParent } from './auth.js';
-import { childrenOf, paymentOf, studentExamResults } from './services.js';
-import { attendanceMonth, groupRating, overview, recentDays } from './cabinet.js';
+import { childrenOf, studentExamResults } from './services.js';
+import { paymentOf } from './billing.js';
+import { classOf } from './school.js';
+import { attendanceMonth, cabinetRoutes, groupRating, overview, recentDays } from './cabinet.js';
 
-/** Ota-ona paneli: faqat o'z farzandlarining ma'lumotlarini ko'radi, hech narsani o'zgartirmaydi */
+/** Ota-ona paneli: faqat o'z farzandlarining ma'lumotlarini ko'radi. O'zi yozadigan yagona narsa — «To'lov qildim» xabari */
 const r = Router();
 r.use(requireParent);
 
 r.get('/children', (req, res) => {
-  res.json(childrenOf(req.user).map(({ id, name }) => ({ id, name, payment: paymentOf(id) })));
+  res.json(childrenOf(req.user).map((s) => ({ id: s.id, name: s.name, school: !!classOf(s), payment: paymentOf(s) })));
 });
 
 r.param('id', (req, res, next, id) => {
@@ -38,5 +40,7 @@ r.get('/children/:id/attendance', (req, res) => {
 r.get('/children/:id/exams', (req, res) => res.json(studentExamResults(req.student)));
 
 r.get('/children/:id/leaderboard', (req, res) => res.json(groupRating(req.student)));
+
+cabinetRoutes(r, '/children/:id');
 
 export default r;

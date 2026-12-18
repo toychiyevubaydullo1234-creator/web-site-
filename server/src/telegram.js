@@ -4,8 +4,10 @@ import { data, save, uid, today, isoDaysAgo, exclusive, sync } from './db.js';
 import { IS_VERCEL, keepAlive } from './runtime.js';
 import {
   STATUS, leaderboard, rankOf, attendanceStats, avgActivity, findAttendance, findActivity, coinsOnDate,
-  groupExams, examRank, studentExamResults, periodStats, activeRewards, availableCoins, studentProfile, childrenOf, paymentOf,
+  groupExams, examRank, studentExamResults, periodStats, activeRewards, availableCoins, studentProfile, childrenOf, isClass,
 } from './services.js';
+import { paymentOf, receiptOf } from './billing.js';
+import { average, bells, classOf, diaryDay, findCourse, marksOf, nextSchoolDay, recordOf, termAt } from './school.js';
 
 const API = 'https://api.telegram.org/bot';
 
@@ -73,11 +75,14 @@ async function api(method, body, signal) {
 export const BTN = {
   today: '📅 Bugun', week: '🗓 Hafta', month: '📆 Oy', exams: '🥇 Imtihonlar',
   results: '📊 Natijalar', rating: '📈 Reyting', info: "📋 Ma'lumot", leaderboard: '🏆 Leaderboard',
+  diary: '📒 Kundalik', marks: '🏫 Baholar',
   rewards: "🎁 Sovg'alar", add: "➕ Farzand qo'shish", logout: '🚪 Chiqish',
 };
 
-const MAIN_KEYBOARD = {
+/** Farzandlaridan biri maktab sinfida bo'lsa, kundalik va baholar tugmasi ham chiqadi */
+const mainKeyboard = (chatId) => ({
   keyboard: [
+    ...(linkedStudents(chatId).some(classOf) ? [[{ text: BTN.diary }, { text: BTN.marks }]] : []),
     [{ text: BTN.today }, { text: BTN.week }],
     [{ text: BTN.month }, { text: BTN.exams }],
     [{ text: BTN.results }, { text: BTN.rating }],
@@ -87,7 +92,7 @@ const MAIN_KEYBOARD = {
   ],
   resize_keyboard: true,
   is_persistent: true,
-};
+});
 const REMOVE_KEYBOARD = { remove_keyboard: true };
 const CANCEL_KEYBOARD = { keyboard: [[{ text: '❌ Bekor qilish' }]], resize_keyboard: true };
 
@@ -102,13 +107,26 @@ function logNotification(entry) {
   save();
 }
 
+/** Telegram bitta xabarda 4096 belgidan ko'pini qabul qilmaydi: uzuni qator oxiridan bo'linadi (teglar bir qatorda yopiladi) */
+function split(text, max = 3900) {
+  const parts = [];
+  let rest = text;
+  while (rest.length > max) {
+    const at = [rest.lastIndexOf(SEP, max), rest.lastIndexOf('\n', max), max].find((i) => i > 0);
+    parts.push(rest.slice(0, at));
+    rest = rest.slice(at).replace(/^\s*─*\s*/, '');
+  }
+  return [...parts, rest];
+}
+
 /** markup: 'main' | 'remove' | 'cancel' | undefined */
 export function sendMessage(chatId, text, { studentId = null, type = 'info', markup } = {}) {
-  queue.push({ chatId, text, studentId, type, markup });
+  const parts = split(text);
+  parts.forEach((part, i) => queue.push({ chatId, text: part, studentId, type, ...(i === parts.length - 1 && { markup }) }));
   keepAlive(drain());
 }
 
-const MARKUPS = { main: MAIN_KEYBOARD, remove: REMOVE_KEYBOARD, cancel: CANCEL_KEYBOARD };
+const MARKUPS = { main: mainKeyboard, remove: () => REMOVE_KEYBOARD, cancel: () => CANCEL_KEYBOARD };
 
 function drain() {
   draining ||= drainLoop().finally(() => {
@@ -127,7 +145,7 @@ async function drainLoop() {
         text: job.text,
         parse_mode: 'HTML',
         disable_web_page_preview: true,
-        ...(job.markup ? { reply_markup: MARKUPS[job.markup] } : {}),
+        ...(job.markup ? { reply_markup: MARKUPS[job.markup](job.chatId) } : {}),
       });
       if (job.studentId) logNotification({ studentId: job.studentId, chatId: job.chatId, type: job.type, text: job.text, status: 'sent' });
     } catch (e) {
@@ -172,12 +190,12 @@ function debounce(key, ms, fn) {
 
 const header = (student) => {
   const g = data.groups.find((x) => x.id === student.groupId);
-  return `👤 <b>${esc(student.name)}</b>${g ? `\n👥 Guruh: ${esc(g.name)}` : ''}`;
+  return `👤 <b>${esc(student.name)}</b>${g ? `\n${isClass(g) ? '🏫 Sinf' : '👥 Guruh'}: ${esc(g.name)}` : ''}`;
 };
 
 const rankLine = (student) => {
   const { rank, total } = rankOf(student);
-  return rank ? `${medal(rank)} Guruhdagi o'rni: <b>${rank}</b> / ${total}` : '';
+  return rank ? `${medal(rank)} ${classOf(student) ? 'Sinfdagi' : 'Guruhdagi'} o'rni: <b>${rank}</b> / ${total}` : '';
 };
 
 export function onAttendance(student, date) {
@@ -241,17 +259,85 @@ export function onExamResult(student, exam) {
   });
 }
 
-/** Oylik to'lov belgilandi. Admin adashib bosib, darrov bekor qilsa, xabar ketmaydi */
-export function onPayment(student, month) {
+const money = (n) => `${String(n).replace(/\B(?=(\d{3})+$)/g, ' ')} so'm`;
+const METHOD = { cash: 'Naqd', uzcard: 'Uzcard / Humo', visa: 'Visa / Mastercard', app: 'Payme / Click', bank: "Bank o'tkazmasi" };
+
+/** To'lov qabul qilindi (no — chek raqami). Admin adashib kiritib, darrov bekor qilsa, xabar ketmaydi */
+export function onPayment(student, no) {
   if (!data.settings.instantNotify) return;
-  debounce(`pay:${student.id}:${month}`, 6000, () => {
-    if (!paymentOf(student.id, month).paid) return;
+  debounce(`pay:${student.id}:${no}`, 6000, () => {
+    const rows = data.payments.filter((p) => p.studentId === student.id && p.no === no && !p.canceledAt);
+    if (!rows.length) return;
+    const x = receiptOf(rows);
+    const left = paymentOf(student, rows[0].month).left;
     notifyParents(student, [
       "💳 <b>Oylik to'lov</b>", BLANK, header(student),
-      `✅ ${monthName(month)} oyi uchun to'lov qabul qilindi`,
-    ].join('\n'), 'payment');
+      `✅ ${x.months.map((m) => monthName(m.month)).join(', ')} uchun to'lov qabul qilindi`,
+      x.amount != null ? `💰 Summa: <b>${money(x.amount)}</b> (${METHOD[x.method]})` : '',
+      left ? `🔴 Yana <b>${money(left)}</b> qoldi` : '',
+      `🧾 Chek № ${x.no}`,
+    ].filter(Boolean).join('\n'), 'payment');
   });
 }
+
+/** Ota-ona yuborgan to'lov tasdiqlanmadi */
+export function onPaymentRejected(student, p) {
+  notifyParents(student, [
+    "💳 <b>To'lov tasdiqlanmadi</b>", BLANK, header(student),
+    `❌ ${money(p.amount)} (${METHOD[p.method]})`,
+    p.note ? `📝 ${esc(p.note)}` : '',
+  ].filter(Boolean).join('\n'), 'payment');
+}
+
+/* ───────────── Maktab ───────────── */
+
+const MARK_ICON = { 5: '🟢', 4: '🔵', 3: '🟡', 2: '🔴' };
+
+/** Jurnalga baho yoki «darsda bo'lmadi» qo'yildi */
+export function onMark(student, courseId, date) {
+  if (!data.settings.instantNotify) return;
+  debounce(`mark:${student.id}:${courseId}:${date}`, 8000, () => {
+    const rec = recordOf(courseId, date);
+    const mark = rec?.marks?.[student.id];
+    if (mark == null) return;
+    const subject = esc(findCourse(courseId)?.subject || '');
+    notifyParents(student, [
+      mark === 'n' ? `🔴 <b>Darsda bo'lmadi</b> · ${fmtDate(date)}` : `📒 <b>Yangi baho</b> · ${fmtDate(date)}`, BLANK, header(student),
+      mark === 'n' ? `📚 ${subject}` : `📚 ${subject}: ${MARK_ICON[mark]} <b>${mark}</b>${rec.test ? ' (nazorat ishi)' : ''}`,
+      rec.topic ? `📖 Mavzu: ${esc(rec.topic)}` : '',
+      rec.homework ? `🏠 Uyga vazifa: ${esc(rec.homework)}` : '',
+    ].filter(Boolean).join('\n'), 'mark');
+  });
+}
+
+/** Chorak baholari: o'qituvchi hammasini ketma-ket qo'yadi, ota-onaga fanlar bitta xabarda boradi */
+export function onTermGrade(student, year, term) {
+  if (!data.settings.instantNotify) return;
+  debounce(`term:${student.id}:${year}:${term}`, 15000, () => {
+    const rows = marksOf(student, year, term).filter((x) => x.final);
+    if (!rows.length) return;
+    notifyParents(student, [
+      `🎓 <b>${term}-chorak baholari</b>`, BLANK, header(student), BLANK,
+      ...rows.map((x) => `${MARK_ICON[x.final]} ${esc(x.subject)}: <b>${x.final}</b>`),
+    ].join('\n'), 'mark');
+  });
+}
+
+/** E'lon: bir ota-onaga bir marta, nechta farzandi bo'lsa ham. Yuborilganlar sonini qaytaradi */
+export function sendNews(students, n) {
+  if (!currentToken()) return 0;
+  const chats = new Map();
+  for (const s of students) for (const p of s.parents || []) if (!chats.has(p.chatId)) chats.set(p.chatId, s.id);
+  for (const [chatId, studentId] of chats) sendMessage(chatId, [`📢 <b>${esc(n.title)}</b>`, n.text ? `\n${esc(n.text)}` : ''].filter(Boolean).join('\n'), { studentId, type: 'news' });
+  return chats.size;
+}
+
+const lessonLine = (l) => [
+  `${l.n ? `<b>${l.n}.</b> ${l.from} ` : '▫️ '}${esc(l.subject)}${l.mark === 'n' ? " — 🔴 bo'lmadi" : l.mark ? ` — ${MARK_ICON[l.mark]} <b>${l.mark}</b>` : ''}`,
+  l.topic ? `     📖 ${esc(l.topic)}` : '',
+  l.homework ? `     🏠 Uyga: ${esc(l.homework)}` : '',
+].filter(Boolean).join('\n');
+const NO_SCHOOL = "Bu bo'lim maktab o'quvchilari uchun.";
 
 export function onRedemption(student, redemption) {
   const map = {
@@ -281,6 +367,7 @@ export function dailyReport(student, date = today()) {
     `⭐ Faollik: ${act ? `${stars(act.score)} <b>${act.score}/5</b>` : '— baholanmagan'}`,
     `🪙 Bugun: <b>${signed(coins)} coin</b>  ·  Jami: <b>${student.coins || 0}</b>`,
     rankLine(student),
+    ...(classOf(student) ? diaryDay(student, date).lessons.filter((l) => l.mark).map((l) => `📚 ${esc(l.subject)}: ${l.mark === 'n' ? "🔴 bo'lmadi" : `${MARK_ICON[l.mark]} <b>${l.mark}</b>`}`) : []),
     stats.total ? `${BLANK}\n📈 Oxirgi 30 kun: ✅ ${stats.present}  🟡 ${stats.excused}  🔴 ${stats.absent}  (${stats.rate}%)` : '',
   ].filter(Boolean).join('\n');
 }
@@ -288,6 +375,30 @@ export function dailyReport(student, date = today()) {
 /* ───────────────────────── Menyu bo'limlari ───────────────────────── */
 
 const SECTIONS = {
+  [BTN.diary]: (s) => {
+    if (!classOf(s)) return [header(s), BLANK, NO_SCHOOL].join('\n');
+    const day = diaryDay(s, today());
+    const next = nextSchoolDay(s);
+    return [
+      `📒 <b>Kundalik</b> · ${wd(day.date)}, ${fmtDate(day.date)}`, BLANK, header(s), BLANK,
+      ...(day.lessons.length ? day.lessons.map(lessonLine) : [day.holiday ? "🏖 Ta'til" : "Bugun dars yo'q."]),
+      ...(next ? [BLANK, `<b>📅 ${wd(next.date)}, ${fmtDate(next.date)}</b>`,
+        ...next.lessons.map((l) => `${l.n}. ${esc(l.subject)}${l.prepare ? `\n     🏠 ${esc(l.prepare)}` : ''}`)] : []),
+    ].join('\n');
+  },
+
+  [BTN.marks]: (s) => {
+    if (!classOf(s)) return [header(s), BLANK, NO_SCHOOL].join('\n');
+    const { year, term } = termAt();
+    const rows = marksOf(s, year, term);
+    const all = average(rows.flatMap((x) => x.marks.map((m) => m.mark)));
+    return [
+      `🏫 <b>Baholar</b> · ${term}-chorak`, BLANK, header(s), BLANK,
+      ...rows.map((x) => `📚 <b>${esc(x.subject)}</b>${x.final ? `: chorak bahosi ${MARK_ICON[x.final]} <b>${x.final}</b>` : ''}\n     ${x.marks.length ? `${x.marks.slice(-12).map((m) => m.mark).join(' ')}  ·  o'rtacha <b>${x.avg}</b>` : "hali baho yo'q"}`),
+      all ? `${BLANK}\n📈 Umumiy o'rtacha: <b>${all}</b>` : '',
+    ].filter(Boolean).join('\n');
+  },
+
   [BTN.today]: (s) => {
     const d = today();
     const att = findAttendance(s.id, d);
@@ -371,7 +482,7 @@ const SECTIONS = {
   },
 
   [BTN.rating]: (s) => {
-    const { rank, total } = rankOf(s);
+    const { rank } = rankOf(s);
     const lb = leaderboard(s.groupId);
     const idx = lb.findIndex((r) => r.id === s.id);
     const above = idx > 0 ? lb[idx - 1] : null;
@@ -379,9 +490,9 @@ const SECTIONS = {
     const avg = avgActivity(s.id, 30);
     return [
       '📈 <b>Reyting</b>', BLANK, header(s), BLANK,
-      `${medal(rank)} Guruhdagi o'rni: <b>${rank}</b> / ${total}`,
+      rankLine(s),
       `💰 Coinlar: <b>${s.coins || 0}</b>`,
-      above ? `⬆️ ${rank - 1}-o'ringa chiqish uchun yana <b>${above.coins - (s.coins || 0) + 1}</b> coin kerak` : rank === 1 ? '👑 Guruhda birinchi o\'rinda!' : '',
+      above ? `⬆️ ${rank - 1}-o'ringa chiqish uchun yana <b>${above.coins - (s.coins || 0) + 1}</b> coin kerak` : rank === 1 ? `👑 ${classOf(s) ? 'Sinfda' : 'Guruhda'} birinchi o'rinda!` : '',
       BLANK,
       st.total ? `📋 Davomat (30 kun): <b>${st.rate}%</b>  ${bar(st.rate)}` : '',
       avg != null ? `⭐ Faollik (30 kun): <b>${avg}/5</b>` : '',
@@ -390,16 +501,18 @@ const SECTIONS = {
 
   [BTN.info]: (s) => {
     const p = studentProfile(s);
-    const pay = paymentOf(s.id);
+    const pay = paymentOf(s);
+    const cls = classOf(s);
     return [
       "📋 <b>Ma'lumot</b>", BLANK,
       `👤 O'quvchi: <b>${esc(p.name)}</b>`,
-      `👥 Guruh: <b>${esc(p.groupName || '—')}</b>`,
+      `${cls ? '🏫 Sinf' : '👥 Guruh'}: <b>${esc(p.groupName || '—')}</b>`,
       p.subject ? `📚 Fan: ${esc(p.subject)}` : '',
-      p.teacherName ? `👨‍🏫 O'qituvchi: ${esc(p.teacherName)}${p.teacherPhone ? ` (${esc(p.teacherPhone)})` : ''}` : '',
+      p.teacherName ? `👨‍🏫 ${cls ? 'Sinf rahbari' : "O'qituvchi"}: ${esc(p.teacherName)}${p.teacherPhone ? ` (${esc(p.teacherPhone)})` : ''}` : '',
       p.schedule ? `🕒 Dars vaqti: ${esc(p.schedule)}` : '',
       p.room ? `🚪 Xona: ${esc(p.room)}` : '',
-      `💳 ${monthName(pay.month)} to'lovi: <b>${pay.paid ? "✅ to'langan" : "🔴 to'lanmagan"}</b>`,
+      cls ? `🕒 Darslar: ${bells()[0].from} dan` : '',
+      pay.off ? '' : `💳 ${monthName(pay.month)} to'lovi: <b>${pay.paid ? "✅ to'langan" : pay.sum ? `🔴 yana ${money(pay.left)}` : "🔴 to'lanmagan"}</b>${!pay.paid && !pay.sum && pay.left ? ` (${money(pay.left)})` : ''}`,
       `🔑 Login: <code>${esc(p.login)}</code>`,
       `📅 O'qishni boshlagan: ${fmtDate(p.createdAt)}`,
     ].filter(Boolean).join('\n');
@@ -472,11 +585,12 @@ function askLogin(chatId, again = false) {
     ? '👤 <b>Loginni</b> kiriting:'
     : [
       '👋 <b>Assalomu alaykum!</b>', BLANK,
-      "Bu bot orqali farzandingizning o'quv markazidagi natijalarini real vaqtda kuzatasiz:",
+      "Bu bot orqali farzandingizning o'qishini real vaqtda kuzatasiz:",
       '• 📋 Davomat (keldi / sababli / sababsiz)',
+      '• 📒 Maktabdagi baholar va uyga vazifa',
       '• ⭐ Darsdagi faollik va 🥇 imtihonlar',
       '• 🪙 Coinlar, 🏆 reyting va 🎁 sovg\'alar', BLANK,
-      "🔐 Kirish uchun o'quv markazidan olingan <b>login</b> va <b>parol</b> kerak.",
+      "🔐 Kirish uchun administrator bergan <b>login</b> va <b>parol</b> kerak.",
       "O'zingizning loginingiz ham, farzandingizniki ham bo'ladi.", BLANK,
       '👤 <b>Loginni</b> kiriting:',
     ].join('\n'), { markup: linkedStudents(chatId).length ? 'cancel' : 'remove' });

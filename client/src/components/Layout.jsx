@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, GraduationCap, UserSquare2, UsersRound, Send, Sun, Moon, Menu, LogOut, Settings, BookOpen,
-  Gift, Trophy, Home, ClipboardCheck, CalendarCheck, KeyRound, ChevronRight, Wallet,
+  Gift, Trophy, Home, ClipboardCheck, CalendarCheck, KeyRound, ChevronRight, Wallet, School, NotebookPen, Megaphone, Users,
 } from 'lucide-react';
-import { t } from '../i18n';
+import { lang, t } from '../i18n';
 import { useAuth, useTheme } from '../context';
 import { ROLES } from '../accounts';
 import { LangButton } from './LangSwitch';
@@ -73,45 +73,67 @@ const TITLES = {
   '/attendance': t('Davomat'),
   '/rating': t('Reyting'),
   '/results': t('Natijalar'),
+  '/school': t('Maktab'),
+  '/news': t("E'lonlar"),
+  '/diary': t('Kundalik'),
+  '/marks': t('Baholar'),
 };
 
-const CABINET = {
-  student: [
-    { to: '/', icon: Home, label: t('Bosh sahifa'), short: t('Asosiy'), end: true },
-    { to: '/rating', icon: Trophy, label: t('Reyting'), short: t('Reyting') },
-    { to: '/rewards', icon: Gift, label: t("Sovg'alar"), short: t("Sovg'alar") },
-    { to: '/results', icon: ClipboardCheck, label: t('Imtihon natijalari'), short: t('Natijalar') },
-  ],
-  parent: [
-    { to: '/', icon: Home, label: t('Bosh sahifa'), short: t('Asosiy'), end: true },
-    { to: '/attendance', icon: CalendarCheck, label: t('Davomat'), short: t('Davomat') },
-    { to: '/results', icon: ClipboardCheck, label: t('Imtihon natijalari'), short: t('Natijalar') },
-    { to: '/rating', icon: Trophy, label: t('Reyting'), short: t('Reyting') },
-  ],
+const ITEM = {
+  home: { to: '/', icon: Home, label: t('Bosh sahifa'), short: t('Asosiy'), end: true },
+  diary: { to: '/diary', icon: NotebookPen, label: t('Kundalik'), short: t('Kundalik') },
+  marks: { to: '/marks', icon: GraduationCap, label: t('Baholar'), short: t('Baholar') },
+  attendance: { to: '/attendance', icon: CalendarCheck, label: t('Davomat'), short: lang === 'ru' ? 'Явка' : t('Davomat') }, // «Посещаемость» pastki menyuga sig'maydi
+  payments: { to: '/payments', icon: Wallet, label: t("To'lovlar"), short: t("To'lovlar") },
+  results: { to: '/results', icon: ClipboardCheck, label: t('Imtihon natijalari'), short: t('Natijalar') },
+  rating: { to: '/rating', icon: Trophy, label: t('Reyting'), short: t('Reyting') },
+  rewards: { to: '/rewards', icon: Gift, label: t("Sovg'alar"), short: t("Sovg'alar") },
+  // Xodimlar
+  dashboard: { to: '/', icon: LayoutDashboard, label: t('Bosh sahifa'), short: t('Asosiy'), end: true },
+  school: { to: '/school', icon: School, label: t('Maktab'), short: t('Maktab') },
+  groups: { to: '/groups', icon: BookOpen, label: t('Guruhlar'), short: t('Guruhlar') },
+  students: { to: '/students', icon: Users, label: t("O'quvchilar"), short: t("O'quvchilar") },
+  accounts: { to: '/accounts', icon: KeyRound, label: t('Hisoblar'), short: t('Hisoblar') },
+  news: { to: '/news', icon: Megaphone, label: t("E'lonlar"), short: t("E'lonlar") },
+  parents: { to: '/parents', icon: UsersRound, label: t('Ota-onalar'), short: t('Ota-onalar') },
+  teachers: { to: '/teachers', icon: UserSquare2, label: t("O'qituvchilar"), short: t('Ustozlar') },
+  telegram: { to: '/telegram', icon: Send, label: t('Telegram bot'), short: t('Bot') },
+  profile: { to: '/profile', icon: Settings, label: t('Sozlamalar'), short: t('Sozlama') },
 };
 
-const PANEL = { admin: t('Admin paneli'), teacher: t("O'qituvchi paneli"), parent: t('Ota-ona paneli'), student: t("O'quvchi kabineti") };
-
-function navFor(role) {
-  if (CABINET[role]) return { main: CABINET[role], admin: [], account: [] };
-  const isAdmin = role === 'admin';
+/**
+ * Menyu. sections: yon menyu (birinchi qismning sarlavhasi — panel nomi), bottom: telefonda pastdagi 5 ta tugma.
+ * Maktab va markaz bo'limlari faqat kerak odamga chiqadi: user.school, user.center (server: areasOf).
+ */
+function navFor({ role, school, center }) {
+  const pick = (keys) => keys.filter(Boolean).map((k) => ITEM[k]);
+  if (role === 'student') {
+    return school
+      ? { sections: [pick(['home', 'diary', 'marks', 'rating', 'rewards', 'results', 'payments'])], bottom: pick(['home', 'diary', 'marks', 'rating', 'rewards']) }
+      : { sections: [pick(['home', 'rating', 'rewards', 'results', 'payments'])], bottom: pick(['home', 'rating', 'rewards', 'results', 'payments']) };
+  }
+  if (role === 'parent') {
+    return school
+      ? { sections: [pick(['home', 'diary', 'marks', 'attendance', 'payments', 'results', 'rating'])], bottom: pick(['home', 'diary', 'marks', 'attendance', 'payments']) }
+      : { sections: [pick(['home', 'attendance', 'results', 'rating', 'payments'])], bottom: pick(['home', 'attendance', 'results', 'rating', 'payments']) };
+  }
+  if (role === 'teacher') {
+    return {
+      sections: [pick(['dashboard', school && 'school', center && 'groups', 'students', 'news']), { title: t('Hisob'), items: pick(['profile']) }],
+      bottom: pick(['dashboard', school && 'school', center && 'groups', 'students', school && center ? null : 'news', 'profile']),
+    };
+  }
   return {
-    main: [
-      { to: '/', icon: LayoutDashboard, label: t('Bosh sahifa'), short: t('Asosiy'), end: true },
-      { to: '/groups', icon: BookOpen, label: isAdmin ? t('Guruhlar') : t('Mening guruhlarim'), short: t('Guruhlar') },
-      { to: '/students', icon: GraduationCap, label: t("O'quvchilar"), short: t("O'quvchilar") },
+    sections: [
+      pick(['dashboard', 'school', 'groups', 'students']),
+      { title: t('Boshqaruv'), items: pick(['payments', 'accounts', 'news', 'parents', 'teachers', 'rewards', 'telegram']) },
+      { title: t('Hisob'), items: pick(['profile']) },
     ],
-    admin: isAdmin ? [
-      { to: '/accounts', icon: KeyRound, label: t('Hisoblar'), short: t('Hisoblar') },
-      { to: '/payments', icon: Wallet, label: t("To'lovlar"), short: t("To'lovlar") },
-      { to: '/parents', icon: UsersRound, label: t('Ota-onalar'), short: t('Ota-onalar') },
-      { to: '/rewards', icon: Gift, label: t("Sovg'alar"), short: t("Sovg'alar") },
-      { to: '/teachers', icon: UserSquare2, label: t("O'qituvchilar"), short: t('Ustozlar') },
-      { to: '/telegram', icon: Send, label: t('Telegram bot'), short: t('Bot') },
-    ] : [],
-    account: [{ to: '/profile', icon: Settings, label: t('Sozlamalar'), short: t('Sozlama') }],
+    bottom: pick(['dashboard', 'school', 'groups', 'accounts', 'payments']),
   };
 }
+
+const PANEL = { admin: t('Admin paneli'), teacher: t("O'qituvchi paneli"), parent: t('Ota-ona paneli'), student: t("O'quvchi kabineti") };
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -129,13 +151,10 @@ export default function Layout() {
   }, []);
 
   const role = user.role;
-  const links = navFor(role);
+  const { sections, bottom } = navFor(user);
   const base = '/' + (loc.pathname.split('/')[1] || '');
   const title = TITLES[base] || '';
   const isDetail = loc.pathname.split('/').length > 2;
-
-  // Mobil pastki menyu: eng ko'p ishlatiladigan 4–5 ta bo'lim
-  const bottom = CABINET[role] || [...links.main, ...(role === 'admin' ? links.admin.slice(0, 2) : links.account)];
 
   const askLogout = () => { setOpen(false); setAccount('leave'); };
   const doLogout = () => { logout(); nav('/login'); };
@@ -148,29 +167,19 @@ export default function Layout() {
           <div className="brand-name">{BRAND}</div>
         </div>
         <nav className="nav">
-          <div className="nav-label">{PANEL[role]}</div>
-          {links.main.map((l) => (
-            <NavLink key={l.to} to={l.to} end={l.end} className="nav-link"><l.icon size={19} />{l.label}</NavLink>
+          {sections.map((x, i) => (
+            <Fragment key={i}>
+              <div className="nav-label">{x.title || PANEL[role]}</div>
+              {(x.items || x).map((l) => <NavLink key={l.to} to={l.to} end={l.end} className="nav-link"><l.icon size={19} />{l.label}</NavLink>)}
+            </Fragment>
           ))}
-          {links.admin.length > 0 && <>
-            <div className="nav-label">{t('Boshqaruv')}</div>
-            {links.admin.map((l) => (
-              <NavLink key={l.to} to={l.to} className="nav-link"><l.icon size={19} />{l.label}</NavLink>
-            ))}
-          </>}
-          {links.account.length > 0 && <>
-            <div className="nav-label">{t('Hisob')}</div>
-            {links.account.map((l) => (
-              <NavLink key={l.to} to={l.to} className="nav-link"><l.icon size={19} />{l.label}</NavLink>
-            ))}
-          </>}
         </nav>
         <div className="sidebar-foot">
           <div className="user-card">
             <Avatar name={user.name} />
             <div className="info">
               <div className="name">{user.name}</div>
-              <div className="role">{user.subject || user.groupName || ROLES[role].label}</div>
+              <div className="role">{t(user.subject) || user.groupName || ROLES[role].label}</div>
             </div>
           </div>
           <button type="button" className="nav-link logout" onClick={askLogout}><LogOut size={19} />{t('Hisobdan chiqish')}</button>
@@ -183,7 +192,7 @@ export default function Layout() {
           <button className="icon-btn menu-btn" onClick={() => setOpen(true)} aria-label={t('Menyu')}><Menu size={19} /></button>
           <div className="topbar-brand"><Logo size={34} /></div>
           <div className="topbar-title">
-            {isDetail ? <><span className="crumb hide-sm">{title}</span><span className="crumb hide-sm">/</span><span>{t('Batafsil')}</span></> : title}
+            {isDetail ? <><span className="crumb">{title}</span><span className="crumb hide-sm">/</span><span className="hide-sm">{t('Batafsil')}</span></> : title}
           </div>
           <LangButton />
           <Notices />

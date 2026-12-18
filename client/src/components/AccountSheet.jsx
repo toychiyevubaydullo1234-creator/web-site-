@@ -7,6 +7,7 @@ import { useAuth, useToast } from '../context';
 import { ROLES, contextOf, isTouch, loginProblem, makePassword, passwordProblem, suggestLogin } from '../accounts';
 import { Avatar, Field, Sheet, SheetHead, useFetch } from './ui';
 import ChildPicker from './ChildPicker';
+import { GroupOptions } from './Forms';
 import { AccessPanel, ChangeCredentials, Issued, LoginField, PasswordField } from './Credentials';
 
 /* ───────────── Yangi hisob ───────────── */
@@ -94,10 +95,10 @@ function CreateForm({ start, students, taken, onDirty, onClose, onCreated }) {
         {role === 'student' && (groups.data?.length === 0 ? (
           <p className="sheet-note warn full"><ShieldAlert size={18} /><span>{t("O'quvchi guruhga qo'shiladi, hali guruh yo'q.")} <Link to="/groups" className="link">{t('Avval guruh oching')}</Link></span></p>
         ) : (
-          <Field label={t('Guruh')} error={(tried && problems.groupId) || groups.error}>
+          <Field label={groups.data?.some((g) => g.kind === 'class') ? t('Guruh yoki sinf') : t('Guruh')} error={(tried && problems.groupId) || groups.error}>
             <select name="groupId" className="select" required value={groups.data ? groupId : ''} onChange={(e) => set({ groupId: e.target.value })}>
               <option value="" disabled>{groups.loading ? t('Yuklanmoqda...') : t('Tanlang')}</option>
-              {(groups.data || []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              <GroupOptions groups={groups.data || []} />
             </select>
           </Field>
         ))}

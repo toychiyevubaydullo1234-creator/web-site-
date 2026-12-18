@@ -31,7 +31,7 @@ async function request(method, url, body) {
     window.dispatchEvent(new Event('auth:logout'));
   }
   if (!res.ok) {
-    if (data?.error) throw new Error(tServer(data.error));
+    if (data?.error) throw Object.assign(new Error(tServer(data.error)), { status: res.status });
     // JSON'siz 404 — so'rov umuman serverga yetmagan (masalan, sayt Vercel'da, server ulanmagan)
     if (res.status === 404) throw new Error(t('Server topilmadi (404): sayt serverga ulanmagan'));
     if (res.status >= 500) throw new Error(t("Server ishlamayapti ({0}). Birozdan keyin qayta urinib ko'ring", res.status));

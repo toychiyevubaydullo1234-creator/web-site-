@@ -98,7 +98,7 @@ function CoinModal({ student, onClose, onSubmit }) {
 }
 
 /* ───────────── Journal tab ───────────── */
-function Journal({ groupId, onOpenStudent, onAddStudent, refreshKey, onDataChanged }) {
+export function Journal({ groupId, onOpenStudent, onAddStudent, refreshKey, onDataChanged }) {
   const toast = useToast();
   const [date, setDate] = useState(todayISO());
   const [data, setData] = useState(null);
@@ -194,7 +194,7 @@ function Journal({ groupId, onOpenStudent, onAddStudent, refreshKey, onDataChang
           <span className="badge absent"><span className="dot" />{summary.absent}</span>
           {summary.empty > 0 && <span className="badge">{t('{0} belgilanmagan', summary.empty)}</span>}
         </div>
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-secondary btn-sm" onClick={markAll} disabled={!summary.empty || isFuture}><CheckCheck size={15} />{t('Barchasi keldi')}</button>
           <button className="btn btn-tg btn-sm" onClick={sendReport} disabled={sending}>{sending ? <span className="spinner" /> : <Send size={15} />}{t('Hisobot yuborish')}</button>
         </div>
@@ -203,8 +203,8 @@ function Journal({ groupId, onOpenStudent, onAddStudent, refreshKey, onDataChang
       {!data ? (
         <div style={{ padding: 20 }} className="stack-v">{[0, 1, 2, 3].map((i) => <Skeleton key={i} h={48} />)}</div>
       ) : data.rows.length === 0 ? (
-        <Empty icon={Users} title={t("Guruhda o'quvchi yo'q")} text={t("Birinchi o'quvchini qo'shing — ota-onasi uchun Telegram kodi avtomatik yaratiladi.")}
-          action={<button className="btn btn-primary" onClick={onAddStudent}><UserPlus size={16} />{t("O'quvchi qo'shish")}</button>} />
+        <Empty icon={Users} title={t("Hali o'quvchi yo'q")} text={onAddStudent && t("Birinchi o'quvchini qo'shing")}
+          action={onAddStudent && <button className="btn btn-primary" onClick={onAddStudent}><UserPlus size={16} />{t("O'quvchi qo'shish")}</button>} />
       ) : (
         <>
           <div className="journal-cols"><span>{t("O'quvchi")}</span><span>{t('Davomat')}</span><span>{t('Darsdagi faollik')}</span><span style={{ textAlign: 'right' }}>{t('Coinlar')}</span></div>
@@ -247,7 +247,7 @@ function Journal({ groupId, onOpenStudent, onAddStudent, refreshKey, onDataChang
 }
 
 /* ───────────── Leaderboard tab ───────────── */
-function Leaderboard({ groupId, onOpenStudent, refreshKey }) {
+export function Leaderboard({ groupId, onOpenStudent, refreshKey }) {
   const { data } = useFetch(() => api.get(`/groups/${groupId}/leaderboard`), [groupId, refreshKey]);
   if (!data) return <div className="card" style={{ padding: 20 }}><Skeleton h={300} /></div>;
   if (!data.length) return <div className="card"><Empty icon={Trophy} title={t("Reyting bo'sh")} text={t("Guruhga o'quvchi qo'shing va coin bering")} /></div>;
@@ -277,7 +277,7 @@ function Leaderboard({ groupId, onOpenStudent, refreshKey }) {
                 <td>
                   <div className="row" style={{ gap: 12 }}>
                     <span style={{ minWidth: 60 }}><Coin value={r.coins} /></span>
-                    <div className="bar-track" style={{ flex: 1, maxWidth: 200 }}><div className="bar-fill" style={{ width: `${(r.coins / max) * 100}%` }} /></div>
+                    <div className="bar-track hide-sm" style={{ flex: 1, maxWidth: 200 }}><div className="bar-fill" style={{ width: `${(r.coins / max) * 100}%` }} /></div>
                   </div>
                 </td>
                 <td className="hide-sm num">{r.attendanceRate != null ? <span className={`badge ${r.attendanceRate >= 85 ? 'present' : r.attendanceRate >= 65 ? 'excused' : 'absent'}`}>{r.attendanceRate}%</span> : <span className="subtle">—</span>}</td>
@@ -292,7 +292,7 @@ function Leaderboard({ groupId, onOpenStudent, refreshKey }) {
 }
 
 /* ───────────── History tab ───────────── */
-function History({ groupId, onOpenStudent, refreshKey }) {
+export function History({ groupId, onOpenStudent, refreshKey }) {
   const [month, setMonth] = useState(todayISO().slice(0, 7));
   const { data } = useFetch(() => api.get(`/groups/${groupId}/history?month=${month}`), [groupId, month, refreshKey]);
   const shiftMonth = (n) => {

@@ -11,7 +11,7 @@ export default function Groups() {
   const { isAdmin } = useAuth();
   const toast = useToast();
   const nav = useNavigate();
-  const { data, loading, reload } = useFetch(() => api.get('/groups'), []);
+  const { data, loading, reload } = useFetch(async () => (await api.get('/groups')).filter((g) => g.kind !== 'class'), []); // sinflar «Maktab» bo'limida
   const [q, setQ] = useState('');
   const [form, setForm] = useState({ open: false, group: null });
   const [del, setDel] = useState(null);

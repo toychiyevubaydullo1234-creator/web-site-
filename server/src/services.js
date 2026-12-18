@@ -6,6 +6,24 @@ export const STATUS = {
   absent: { label: 'Sababsiz kelmadi', emoji: '🔴' },
 };
 
+const indexes = {}; // bo'lim -> { list, size, last, map }
+/**
+ * Bitta o'quvchining yozuvlari (davomat, faollik, coin, to'lov). Katta maktabda har o'quvchi uchun butun ro'yxatni qayta
+ * titkilamaslik uchun guruhlab qo'yiladi. Yozuv qo'shilsa davomi qo'shiladi, o'chirilsa qaytadan tuziladi;
+ * yozuvning o'zi almashmaydi, shuning uchun ichidagi o'zgarish darrov ko'rinadi. Qaytgan ro'yxatni o'zgartirmang.
+ */
+export function ofStudent(name, studentId) {
+  const list = data[name];
+  let x = indexes[name];
+  if (!x || x.list !== list || x.size > list.length || list[x.size - 1] !== x.last) x = indexes[name] = { list, size: 0, last: undefined, map: new Map() };
+  for (; x.size < list.length; x.size++) {
+    x.last = list[x.size];
+    const rows = x.map.get(x.last.studentId);
+    if (rows) rows.push(x.last); else x.map.set(x.last.studentId, [x.last]);
+  }
+  return x.map.get(studentId) || [];
+}
+
 export const groupStudents = (groupId) =>
   data.students.filter((s) => s.groupId === groupId && s.active !== false);
 
@@ -17,15 +35,15 @@ export function leaderboard(groupId) {
     .map((s, i) => ({ id: s.id, name: s.name, coins: s.coins || 0, rank: i + 1 }));
 }
 
-export function rankOf(student) {
-  const lb = leaderboard(student.groupId);
+/** lb: ro'yxat chiqarilayotganda guruh reytingi bir marta hisoblanadi */
+export function rankOf(student, lb = leaderboard(student.groupId)) {
   const row = lb.find((r) => r.id === student.id);
   return { rank: row?.rank ?? null, total: lb.length };
 }
 
 export function attendanceStats(studentId, days = 30) {
   const since = isoDaysAgo(days);
-  const rows = data.attendance.filter((a) => a.studentId === studentId && a.date >= since);
+  const rows = ofStudent('attendance', studentId).filter((a) => a.date >= since);
   const present = rows.filter((r) => r.status === 'present').length;
   const excused = rows.filter((r) => r.status === 'excused').length;
   const absent = rows.filter((r) => r.status === 'absent').length;
@@ -35,33 +53,41 @@ export function attendanceStats(studentId, days = 30) {
 
 export function avgActivity(studentId, days = 30) {
   const since = isoDaysAgo(days);
-  const rows = data.activity.filter((a) => a.studentId === studentId && a.date >= since);
+  const rows = ofStudent('activity', studentId).filter((a) => a.date >= since);
   if (!rows.length) return null;
   return Math.round((rows.reduce((s, r) => s + r.score, 0) / rows.length) * 10) / 10;
 }
 
 export const findAttendance = (studentId, date) =>
-  data.attendance.find((a) => a.studentId === studentId && a.date === date);
+  ofStudent('attendance', studentId).find((a) => a.date === date);
 
 export const findActivity = (studentId, date) =>
-  data.activity.find((a) => a.studentId === studentId && a.date === date);
+  ofStudent('activity', studentId).find((a) => a.date === date);
 
 export function coinsOnDate(studentId, date) {
-  return data.coinTx
-    .filter((t) => t.studentId === studentId && t.createdAt.slice(0, 10) === date)
+  return ofStudent('coinTx', studentId)
+    .filter((t) => t.createdAt.slice(0, 10) === date)
     .reduce((s, t) => s + t.amount, 0);
 }
 
-/** O'qituvchi faqat o'z guruhlarini ko'radi, admin hammasini */
+/** Maktab sinfi ham guruh: kind 'class'. Davomat, coin, imtihon, ota-ona va bot ikkalasida bir xil ishlaydi */
+export const isClass = (g) => g?.kind === 'class';
+
+/** To'liq huquq: admin, guruh o'qituvchisi, sinf rahbari */
 export function canAccessGroup(user, groupId) {
   if (user.role === 'admin') return true;
   const g = data.groups.find((x) => x.id === groupId);
   return !!g && g.teacherId === user.id;
 }
 
+/** Shu sinfda fan o'tadimi. Fan o'qituvchisi sinfni ko'radi va baholaydi, lekin sinf va o'quvchi ma'lumotini o'zgartirmaydi */
+const teachesIn = (user, groupId) => data.courses.some((c) => c.groupId === groupId && c.teacherId === user.id && c.active !== false);
+
+export const canSeeGroup = (user, groupId) => canAccessGroup(user, groupId) || teachesIn(user, groupId);
+
 export function visibleGroups(user) {
   const active = data.groups.filter((g) => g.active !== false);
-  return user.role === 'admin' ? active : active.filter((g) => g.teacherId === user.id);
+  return user.role === 'admin' ? active : active.filter((g) => g.teacherId === user.id || teachesIn(user, g.id));
 }
 
 /* ───────────── Ota-ona hisobi ───────────── */
@@ -73,18 +99,6 @@ export const childrenOf = (user) =>
 /** O'quvchining ota-ona hisoblari (onasi va otasida alohida bo'lishi mumkin) */
 export const parentsOf = (student) =>
   data.users.filter((u) => u.role === 'parent' && u.active !== false && (u.childIds || []).includes(student.id));
-
-/* ───────────── Oylik to'lov ───────────── */
-
-export const isMonth = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m || '');
-
-/** Bitta o'quvchining bitta oyi uchun bitta yozuv (payments.js) */
-export const paymentId = (studentId, month) => `${studentId}:${month}`;
-
-export function paymentOf(studentId, month = today().slice(0, 7)) {
-  const p = data.payments.find((x) => x.id === paymentId(studentId, month));
-  return { month, paid: !!p, paidAt: p?.paidAt || null };
-}
 
 /* ───────────── Imtihonlar ───────────── */
 
@@ -145,7 +159,7 @@ export function studentProfile(student) {
   const t = g && data.users.find((u) => u.id === g.teacherId);
   return {
     id: student.id, name: student.name, login: student.login,
-    groupId: student.groupId, groupName: g?.name || null, subject: g?.subject || '',
+    groupId: student.groupId, groupName: g?.name || null, kind: isClass(g) ? 'class' : 'group', subject: g?.subject || '',
     schedule: g?.schedule || '', room: g?.room || '', teacherName: t?.name || null, teacherPhone: t?.phone || '',
     phone: student.phone || '', parentName: student.parentName || '', createdAt: student.createdAt,
   };

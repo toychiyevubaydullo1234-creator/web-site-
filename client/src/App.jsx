@@ -12,6 +12,13 @@ import Accounts from './pages/Accounts';
 import Telegram from './pages/Telegram';
 import Profile from './pages/Profile';
 import Payments from './pages/Payments';
+import CabinetPayments from './pages/CabinetPayments';
+import School from './pages/School';
+import ClassDetail from './pages/ClassDetail';
+import CourseJournal from './pages/CourseJournal';
+import Diary from './pages/Diary';
+import Marks from './pages/Marks';
+import News from './pages/News';
 import Rewards from './pages/Rewards';
 import { StudentHome, StudentRating, StudentRewards, StudentResults } from './pages/StudentPages';
 import { ParentAttendance, ParentCabinet, ParentHome } from './pages/ParentPages';
@@ -36,13 +43,19 @@ export default function App() {
         {user?.role === 'parent' ? (
           <Route element={<ParentCabinet />}>
             <Route index element={<ParentHome />} />
+            <Route path="diary" element={<Diary />} />
+            <Route path="marks" element={<Marks />} />
             <Route path="attendance" element={<ParentAttendance />} />
+            <Route path="payments" element={<CabinetPayments />} />
             <Route path="results" element={<StudentResults />} />
             <Route path="rating" element={<StudentRating />} />
           </Route>
         ) : user?.role === 'student' ? (
           <>
             <Route index element={<StudentHome />} />
+            <Route path="diary" element={<Diary />} />
+            <Route path="marks" element={<Marks />} />
+            <Route path="payments" element={<CabinetPayments />} />
             <Route path="rating" element={<StudentRating />} />
             <Route path="rewards" element={<StudentRewards />} />
             <Route path="results" element={<StudentResults />} />
@@ -52,7 +65,11 @@ export default function App() {
             <Route index element={<Dashboard />} />
             <Route path="groups" element={<Groups />} />
             <Route path="groups/:id" element={<GroupDetail />} />
+            <Route path="school" element={<School />} />
+            <Route path="school/class/:id" element={<ClassDetail />} />
+            <Route path="school/course/:id" element={<CourseJournal />} />
             <Route path="students" element={<Students />} />
+            <Route path="news" element={<News />} />
             <Route path="accounts" element={<Protected admin><Accounts key="all" /></Protected>} />
             <Route path="parents" element={<Protected admin><Accounts key="parents" only="parent" /></Protected>} />
             <Route path="payments" element={<Protected admin><Payments /></Protected>} />

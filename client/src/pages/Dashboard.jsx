@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom';
-import { BookOpen, GraduationCap, UserSquare2, Send, Coins, Trophy, ArrowRight, CalendarCheck, AlertCircle, Gift, KeyRound, UserPlus, Wallet } from 'lucide-react';
+import { BookOpen, GraduationCap, UserSquare2, Send, Coins, Trophy, ArrowRight, CalendarCheck, AlertCircle, Gift, Hourglass, KeyRound, School, UserPlus, Wallet } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context';
 import { lang, t } from '../i18n';
+import { MyDay } from '../components/School';
+import { money } from '../components/Payment';
 import { Avatar, Coin, Empty, Skeleton, Stat, fmtDateLong, fmtTime, monthName, useFetch, weekdayShort } from '../components/ui';
 
 function WeekChart({ week }) {
@@ -51,6 +53,16 @@ function TodayAttendance({ today }) {
   );
 }
 
+/** Yuqoridagi raqamlar: bor bo'limlarigina chiqadi, bosilsa o'sha bo'lim ochiladi */
+const tiles = (n, isAdmin, user) => [
+  (n.classes > 0) && { to: '/school', icon: School, tone: 'primary', label: t('Sinflar'), value: n.classes, hint: t('Maktab sinflari') },
+  (n.groups > 0 || !n.classes) && user.center && { to: '/groups', icon: BookOpen, tone: 'primary', label: t('Guruhlar'), value: n.groups, hint: t('Faol guruhlar') },
+  { to: '/students', icon: GraduationCap, tone: 'primary', label: t("O'quvchilar"), value: n.students, hint: t('{0} tasi Telegramga ulangan', n.linkedParents) },
+  isAdmin ? { to: '/teachers', icon: UserSquare2, tone: 'primary', label: t("O'qituvchilar"), value: n.teachers, hint: t("Faol o'qituvchilar") }
+    : { icon: Send, tone: 'tg', label: t('Ota-onalar'), value: n.linkedParents, hint: t('Botga ulangan') },
+  { icon: Coins, tone: 'coin', label: t('Jami coinlar'), value: n.totalCoins.toLocaleString(lang), hint: t("Barcha o'quvchilarda") },
+].filter(Boolean).slice(0, 4);
+
 export default function Dashboard() {
   const { user, isAdmin } = useAuth();
   const { data, loading } = useFetch(() => api.get('/dashboard'), []);
@@ -68,7 +80,9 @@ export default function Dashboard() {
         </div>
         <div className="page-actions">
           {isAdmin && <Link to="/accounts?new=student" state={{ sheet: 1 }} className="btn btn-secondary"><UserPlus size={17} />{t("Hisob qo'shish")}</Link>}
-          <Link to="/groups" className="btn btn-primary"><CalendarCheck size={17} />{t('Davomat qilish')}</Link>
+          {user.center || !user.school
+            ? <Link to="/groups" className="btn btn-primary"><CalendarCheck size={17} />{t('Davomat qilish')}</Link>
+            : <Link to="/school" className="btn btn-primary"><School size={17} />{t('Sinflar va jurnal')}</Link>}
         </div>
       </div>
 
@@ -87,12 +101,22 @@ export default function Dashboard() {
         <Link to="/payments" className="card dash-pay">
           <span className="stat-icon tone-primary"><Wallet size={20} /></span>
           <div>
-            <b>{t('{0} oyligi', monthName(data.payments.month))}</b>
-            <p><span className="paid">{t("{0} ta to'langan", data.payments.paid)}</span><span className="due">{t("{0} ta to'lanmagan", data.payments.total - data.payments.paid)}</span></p>
+            <b>{t('{0} oyligi', monthName(data.payments.month))}{data.payments.got > 0 && `: ${money(data.payments.got)}`}</b>
+            <p><span className="paid">{t("{0} ta to'langan", data.payments.paid)}</span><span className="due">{t("{0} ta to'lanmagan", data.payments.total - data.payments.paid)}{data.payments.left > 0 && ` (${money(data.payments.left)})`}</span></p>
           </div>
           <ArrowRight size={18} />
         </Link>
       )}
+
+      {data?.payments?.pending > 0 && (
+        <Link to="/payments" className="card dash-note warn">
+          <span className="stat-icon tone-excused"><Hourglass size={20} /></span>
+          <div><b>{t("{0} ta to'lov tekshirishni kutyapti", data.payments.pending)}</b><p>{t("Ota-onalar «To'lov qildim» deb yubordi")}</p></div>
+          <ArrowRight size={18} />
+        </Link>
+      )}
+
+      {!isAdmin && user.school && <MyDay />}
 
       {isAdmin && data?.pendingRedemptions > 0 && (
         <Link to="/rewards" className="card row" style={{ marginBottom: 18, padding: 16, gap: 12, borderColor: 'color-mix(in srgb, var(--excused) 40%, transparent)', background: 'var(--excused-bg)' }}>
@@ -110,14 +134,9 @@ export default function Dashboard() {
         </Link>
       )}
 
-      <div className="grid grid-4" style={{ marginBottom: 18 }}>
+      <div className="grid grid-4 dash-stats" style={{ marginBottom: 18 }}>
         {loading || !data ? [0, 1, 2, 3].map((i) => <div key={i} className="card stat"><Skeleton h={58} /></div>) : <>
-          <Stat icon={BookOpen} tone="primary" label={t('Guruhlar')} value={data.counts.groups} hint={t('Faol guruhlar')} />
-          <Stat icon={GraduationCap} tone="primary" label={t("O'quvchilar")} value={data.counts.students} hint={t('{0} tasi Telegramga ulangan', data.counts.linkedParents)} />
-          {isAdmin
-            ? <Stat icon={UserSquare2} tone="primary" label={t("O'qituvchilar")} value={data.counts.teachers} hint={t("Faol o'qituvchilar")} />
-            : <Stat icon={Send} tone="tg" label={t('Ota-onalar')} value={data.counts.linkedParents} hint={t('Botga ulangan')} />}
-          <Stat icon={Coins} tone="coin" label={t('Jami coinlar')} value={data.counts.totalCoins.toLocaleString(lang)} hint={t("Barcha o'quvchilarda")} />
+          {tiles(data.counts, isAdmin, user).map(({ to, ...x }) => (to ? <Link key={x.label} to={to} className="stat-link"><Stat {...x} /></Link> : <Stat key={x.label} {...x} />))}
         </>}
       </div>
 
@@ -175,12 +194,12 @@ export default function Dashboard() {
         </div>
 
         <div className="card">
-          <div className="card-head"><div><h3>{isAdmin ? t('Guruhlar') : t('Mening guruhlarim')}</h3><p>{t("Dars jurnaliga tez o'tish")}</p></div><Link to="/groups" className="link" style={{ fontSize: 13 }}>{t('Barchasi')}</Link></div>
+          <div className="card-head"><div><h3>{user.school ? t('Sinf va guruhlar') : isAdmin ? t('Guruhlar') : t('Mening guruhlarim')}</h3><p>{t("Dars jurnaliga tez o'tish")}</p></div><Link to={user.center ? '/groups' : '/school'} className="link" style={{ fontSize: 13 }}>{t('Barchasi')}</Link></div>
           <div className="card-body" style={{ paddingTop: 10 }}>
             {!groups.data ? <Skeleton h={200} /> : groups.data.length === 0 ? <Empty icon={BookOpen} title={t("Guruh yo'q")} /> : (
               <div className="timeline">
                 {groups.data.slice(0, 6).map((g) => (
-                  <Link key={g.id} to={`/groups/${g.id}`} className="tl-item" style={{ color: 'inherit' }}>
+                  <Link key={g.id} to={g.kind === 'class' ? `/school/class/${g.id}` : `/groups/${g.id}`} className="tl-item" style={{ color: 'inherit' }}>
                     <span className="gc-icon" style={{ '--gc': `var(--gc-${g.color})`, width: 34, height: 34, borderRadius: 10 }}><BookOpen size={16} /></span>
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ fontWeight: 700 }}>{g.name}</div>

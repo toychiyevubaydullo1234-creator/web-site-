@@ -1,8 +1,11 @@
-import { data, today, isoDate, isoDaysAgo } from './db.js';
+import { data, today, isoDate, isoDaysAgo, save, uid } from './db.js';
 import {
   leaderboard, rankOf, attendanceStats, avgActivity, findAttendance, findActivity, studentExamResults, periodStats,
-  activeRewards, availableCoins, pendingCost, studentProfile, paymentOf,
+  activeRewards, availableCoins, pendingCost, studentProfile,
 } from './services.js';
+import { METHODS, accountOf, payInfo, paymentOf, readAmount, thisMonth } from './billing.js';
+import { classOf, diaryDay, diaryWeek, marksOf, mondayOf, nextSchoolDay, overallAvg, termAt, termList, yearOf } from './school.js';
+import { newsFor } from './news.js';
 
 /* Bitta o'quvchi haqidagi sahifalar. O'quvchi kabineti va ota-ona paneli shu yerdan oladi */
 
@@ -15,7 +18,9 @@ export function overview(s) {
 
   return {
     profile: studentProfile(s),
-    payment: paymentOf(s.id),
+    payment: paymentOf(s),
+    news: newsFor(s),
+    school: schoolNow(s),
     coins: s.coins || 0,
     availableCoins: avail,
     pendingCoins: pendingCost(s.id),
@@ -35,6 +40,51 @@ export function overview(s) {
     nextReward: activeRewards().find((x) => x.cost > avail && x.stock !== 0) || null,
     exams: studentExamResults(s).slice(0, 5),
   };
+}
+
+/** Maktab o'quvchisi uchun: bugungi va keyingi o'quv kuni, chorak o'rtachasi. Markaz o'quvchisida null */
+function schoolNow(s) {
+  if (!classOf(s)) return null;
+  const term = termAt();
+  return { term: term.term, avg: overallAvg(s, term), today: diaryDay(s, today()), next: nextSchoolDay(s) };
+}
+
+/**
+ * O'quvchi va ota-onada bir xil sahifalar: kundalik, baholar, to'lovlar. prefix dan oldingi marshrut req.student ni beradi.
+ */
+export function cabinetRoutes(r, prefix = '') {
+  const onlySchool = (req, res, next) => (classOf(req.student) ? next() : res.status(404).json({ error: "Bu bo'lim maktab o'quvchilari uchun" }));
+
+  r.get(`${prefix}/diary`, onlySchool, (req, res) => {
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') && !Number.isNaN(Date.parse(req.query.date)) ? req.query.date : today();
+    res.json({ today: today(), monday: mondayOf(date), days: diaryWeek(req.student, date) });
+  });
+
+  r.get(`${prefix}/marks`, onlySchool, (req, res) => {
+    const current = termAt();
+    const term = [1, 2, 3, 4].includes(Number(req.query.term)) ? Number(req.query.term) : current.term;
+    res.json({
+      year: current.year, term, current: current.term, terms: termList(current.year),
+      subjects: marksOf(req.student, current.year, term), yearly: yearOf(req.student, current.year), avg: overallAvg(req.student, { year: current.year, term }),
+    });
+  });
+
+  r.get(`${prefix}/payments`, (req, res) => res.json({ ...accountOf(req.student), info: payInfo() }));
+
+  /** «To'lov qildim»: pul hisobga kirmaydi, admin tekshirib tasdiqlagandan keyin kiradi */
+  r.post(`${prefix}/payments`, (req, res) => {
+    const s = req.student;
+    const amount = readAmount(req.body.amount);
+    if (!amount) return res.status(400).json({ error: "Summa noto'g'ri" });
+    if (!METHODS.includes(req.body.method)) return res.status(400).json({ error: "To'lov usulini tanlang" });
+    if (data.payments.some((p) => p.studentId === s.id && p.status === 'pending')) return res.status(400).json({ error: "Oldingi to'lovingiz hali tekshirilmoqda" });
+    data.payments.push({
+      id: uid(), studentId: s.id, month: thisMonth(), amount, method: req.body.method, note: String(req.body.note ?? '').trim().slice(0, 200),
+      status: 'pending', paidAt: new Date().toISOString(), from: req.user.id,
+    });
+    save();
+    return res.status(201).json({ ...accountOf(s), info: payInfo() });
+  });
 }
 
 export const groupRating = (s) => ({
