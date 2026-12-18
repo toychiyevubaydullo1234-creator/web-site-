@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Lock, Eye, EyeOff, CalendarCheck, Coins, UsersRound } from 'lucide-react';
+import { User, Lock, Eye, EyeOff, CalendarCheck, Coins, UsersRound, Smartphone } from 'lucide-react';
 import { t } from '../i18n';
 import { useAuth } from '../context';
 import { ThemeToggle } from '../components/Layout';
 import { LangTabs } from '../components/LangSwitch';
 import { BRAND } from '../components/Logo';
+import { Sheet } from '../components/ui';
+import { InstallApp, canInstall } from '../components/InstallApp';
 
 // Internetdagi saytda demo login/parollar ko'rinmaydi (kerak bo'lsa VITE_SHOW_DEMO=true)
 const SHOW_DEMO = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO === 'true';
@@ -28,6 +30,7 @@ export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
+  const [install, setInstall] = useState(false); // telefonga o'rnatish yo'riqnomasi
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -93,6 +96,7 @@ export default function Login() {
             {loading ? <span className="spinner" /> : t('Kirish')}
           </button>
           <p className="muted" style={{ fontSize: 13, textAlign: 'center' }}>{t('Login va parolni administrator beradi')}</p>
+          {canInstall() && <button type="button" className="install-link" onClick={() => setInstall(true)}><Smartphone size={17} />{t("Telefonga ilova qilib o'rnatish")}</button>}
           {SHOW_DEMO && (
             <div className="demo-box">
               <b style={{ color: 'var(--text)' }}>{t('Demo hisoblar')}</b>
@@ -101,6 +105,7 @@ export default function Login() {
           )}
         </form>
       </section>
+      <Sheet open={install} onClose={() => setInstall(false)} label={t("Telefonga o'rnatish")}>{install && <InstallApp onClose={() => setInstall(false)} />}</Sheet>
     </div>
   );
 }

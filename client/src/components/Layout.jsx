@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, GraduationCap, UserSquare2, UsersRound, Send, Sun, Moon, Menu, LogOut, Settings, BookOpen,
-  Gift, Trophy, Home, ClipboardCheck, CalendarCheck, KeyRound, ChevronRight, Wallet, School, NotebookPen, Megaphone, Users,
+  Gift, Trophy, Home, ClipboardCheck, CalendarCheck, KeyRound, ChevronRight, Wallet, School, NotebookPen, Megaphone, Users, Smartphone,
 } from 'lucide-react';
 import { lang, t } from '../i18n';
 import { useAuth, useTheme } from '../context';
@@ -11,6 +11,7 @@ import { LangButton } from './LangSwitch';
 import Logo, { BRAND } from './Logo';
 import Notices from './Notices';
 import { Avatar, Sheet, SheetHead } from './ui';
+import { InstallApp, canInstall } from './InstallApp';
 
 export function ThemeToggle() {
   const { theme, toggle } = useTheme();
@@ -21,14 +22,14 @@ export function ThemeToggle() {
   );
 }
 
-/** Kim kirgani, sozlamalar va hisobdan chiqish. view: 'menu' (avatar bosilganda) yoki 'leave' (chiqishni tasdiqlash) */
+/** Kim kirgani, sozlamalar va hisobdan chiqish. view: 'menu' (avatar bosilganda), 'install' (telefonga o'rnatish) yoki 'leave' (chiqishni tasdiqlash) */
 function MyAccount({ view, setView, onLogout }) {
   const { user, isAdmin, isStaff } = useAuth();
   const { theme, toggle } = useTheme();
   const close = () => setView(null);
   return (
-    <Sheet open={!!view} onClose={close} label={view === 'leave' ? t('Hisobdan chiqish') : t('Hisobim')}>
-      {view === 'leave' ? (
+    <Sheet open={!!view} onClose={close} label={view === 'leave' ? t('Hisobdan chiqish') : view === 'install' ? t("Telefonga o'rnatish") : t('Hisobim')}>
+      {view === 'install' ? <InstallApp onClose={close} onBack={() => setView('menu')} /> : view === 'leave' ? (
         <>
           <SheetHead title={t('Hisobdan chiqasizmi?')} onClose={close} />
           <div className="modal-body">
@@ -50,6 +51,7 @@ function MyAccount({ view, setView, onLogout }) {
               {isStaff && <Link to="/profile" onClick={close}><Settings size={20} /><span>{t('Sozlamalar')}</span><ChevronRight size={18} /></Link>}
               {isAdmin && <Link to={`/accounts?id=${user.id}`} state={{ sheet: 1 }} onClick={close}><KeyRound size={20} /><span>{t('Login yoki parolni almashtirish')}</span><ChevronRight size={18} /></Link>}
               <button type="button" onClick={toggle}>{theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}<span>{theme === 'dark' ? t("Yorug' rejim") : t("Qorong'i rejim")}</span></button>
+              {canInstall() && <button type="button" onClick={() => setView('install')}><Smartphone size={20} /><span>{t("Telefonga o'rnatish")}</span><ChevronRight size={18} /></button>}
               <button type="button" className="danger" onClick={() => setView('leave')}><LogOut size={20} /><span>{t('Hisobdan chiqish')}</span></button>
             </div>
           </div>

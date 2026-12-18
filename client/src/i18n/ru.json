@@ -1200,5 +1200,20 @@
   "Добавлен {0} новый ученик",
   "Добавлены {0} новых ученика",
   "Добавлено {0} новых учеников"
- ]
+ ],
+ "Saytni Safari brauzerida oching": "Откройте сайт в браузере Safari",
+ "Telegram yoki boshqa ilova ichida ochilgan bo'lsa, «Safari'da ochish» ni tanlang": "Если сайт открылся внутри Telegram или другого приложения, выберите «Открыть в Safari»",
+ "«Ulashish» tugmasini bosing": "Нажмите кнопку «Поделиться»",
+ "iPhone'da pastda, iPad'da tepada": "На iPhone внизу, на iPad вверху",
+ "«Bosh ekranga qo'shish» ni tanlang": "Выберите «На экран „Домой“»",
+ "«Qo'shish» ni bosing": "Нажмите «Добавить»",
+ "Saytni Chrome brauzerida oching": "Откройте сайт в браузере Chrome",
+ "Yuqoridagi menyuni bosing": "Нажмите на меню вверху",
+ "«Ilovani o'rnatish» yoki «Bosh ekranga qo'shish» ni tanlang": "Выберите «Установить приложение» или «Добавить на главный экран»",
+ "Telefonga o'rnatish": "Установить на телефон",
+ "Ilova bosh ekranda «Interactive» nomi bilan chiqadi va to'liq ekranda ochiladi": "Приложение появится на главном экране под названием «Interactive» и будет открываться на весь экран",
+ "Bir bosishda o'rnatiladi. Internet bo'lsa, ma'lumotlar har doim yangi bo'ladi.": "Устанавливается одним касанием. При подключении к интернету данные всегда свежие.",
+ "App Store kerak emas. O'rnatgandan keyin ilovani bosh ekrandan ochib, login va parolingiz bilan bir marta kiring.": "App Store не нужен. После установки откройте приложение с главного экрана и один раз войдите со своим логином и паролем.",
+ "O'rnatish": "Установить",
+ "Telefonga ilova qilib o'rnatish": "Установить как приложение на телефон"
 }

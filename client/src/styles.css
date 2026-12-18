@@ -1578,6 +1578,37 @@ button.slot:hover, a.slot:hover { box-shadow: inset 0 0 0 2px var(--primary); }
   .list-row > .stat-icon { display: none; }
 }
 
+/* Telefonga o'rnatish (InstallApp.jsx) */
+.install-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: -6px auto 0; padding: 8px 12px; border: 0; border-radius: 10px; background: none; color: var(--primary-text); font-size: 14px; font-weight: 700; }
+.install-link:hover { background: var(--primary-soft); }
+.install-steps { display: grid; gap: 16px; margin: 2px 0 0; padding: 0; list-style: none; }
+.install-steps li { display: flex; align-items: flex-start; gap: 12px; }
+.install-steps li > b { flex-shrink: 0; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-text); font-size: 14px; font-weight: 800; }
+.install-steps li > div { min-width: 0; padding-top: 3px; }
+.install-steps span { font-weight: 700; }
+.install-steps i { display: inline-grid; place-items: center; width: 28px; height: 28px; margin: -5px 0 -5px 8px; vertical-align: middle; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--primary-text); }
+.install-steps small { display: block; margin-top: 4px; color: var(--text-2); font-size: 13px; }
+.install-note { margin-top: 18px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); color: var(--text-2); font-size: 13.5px; }
+
+/* ═══════════════════════ iPhone: ekran chetlari ═══════════════════════
+ * index.html da viewport-fit=cover: bosh ekrandan ochilgan ilova butun ekranni egallaydi, tepada va pastda bo'sh yo'l qolmaydi.
+ * Pastdagi chiziq va yotqizilgan telefondagi kamera o'yig'i tugmalarni to'smasin. env(...) faqat shunday telefonlarda
+ * noldan katta, boshqalarida max() odatdagi o'lchamni qaytaradi */
+@media (max-width: 960px) {
+  .topbar { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .content { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .bottom-nav { padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); }
+  .sidebar { width: calc(var(--sidebar-w) + env(safe-area-inset-left)); padding-left: env(safe-area-inset-left); }
+  .drawer { padding-right: env(safe-area-inset-right); padding-bottom: env(safe-area-inset-bottom); }
+  .modal { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  .toasts { right: max(22px, env(safe-area-inset-right)); }
+  .fab { right: max(16px, env(safe-area-inset-right)); }
+  .login-tools { left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); }
+  .login-art, .login-form-wrap { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
+}
+@media (max-width: 560px) { .toasts { left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); } }
+@media (max-width: 440px) { .topbar { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); } }
+
 /* Chek va login ro'yxatini chop etish: sahifada faqat o'zi qoladi */
 @media print {
   body:has(.modal .receipt) #root, .modal-head, .modal-foot { display: none !important; }

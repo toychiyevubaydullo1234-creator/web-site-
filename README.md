@@ -175,6 +175,18 @@ barmoq izini `assetlinks.json` ga qo'shing. Aks holda Play'dan o'rnatilgan ilova
 
 Imzo kaliti (`*.keystore`) hech qachon repo'ga qo'shilmaydi.
 
+## iPhone va iPad
+
+iPhone APK o'rnatmaydi. App Store'siz ham ilovadek ishlaydi: Safari'da sayt ochiladi, **Ulashish → «На экран „Домой“» (Add to Home Screen)**.
+Shundan keyin bosh ekranda «Interactive» ikonkasi chiqadi va sayt manzil satrisiz, to'liq ekranda ochiladi.
+Kirish sahifasida va avatar menyusida **«Telefonga o'rnatish»** yo'riqnomasi bor (`components/InstallApp.jsx`); Android'da Chrome o'rnatish tugmasini ko'rsatadi.
+
+- `index.html`: `viewport-fit=cover` va `apple-mobile-web-app-*` teglari, ikonka `apple-touch-icon.png` (180×180, shaffof joysiz)
+- `styles.css` dagi «iPhone: ekran chetlari»: pastki chiziq va yotqizilgan telefondagi kamera o'yig'i tugmalarni to'smaydi
+- Bosh ekrandagi ilova Safari'dan alohida saqlanadi: unda bir marta login va parol bilan kiriladi
+
+App Store'ga chiqarish uchun Apple Developer hisobi (yiliga 99 $) va Xcode o'rnatilgan Mac kerak; Apple faqat saytni ochadigan ilovani rad etishi mumkin.
+
 ## Tuzilma
 
 ```
@@ -205,7 +217,7 @@ client/src/
                 Maktab: School, ClassDetail, CourseJournal, Diary (kundalik), Marks (baholar)
                 Pul va xabar: Payments (admin), CabinetPayments (ota-ona va o'quvchi), News
   components/   Layout, Logo, UI kit, formalar, o'quvchi kartasi, imtihonlar, hisob oynasi, kirish kartasi,
-                School va SchoolForms (maktab), Payment (to'lov oynasi va chek)
+                School va SchoolForms (maktab), Payment (to'lov oynasi va chek), InstallApp (telefonga o'rnatish)
   accounts.js   Login/parol yasash, nusxalash, hisob oynasining manzildagi holati
   styles.css    Dizayn tizimi (yorug'/qorong'i tokenlar, mobil)
 ```
