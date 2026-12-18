@@ -30,6 +30,8 @@ React + Node.js asosidagi o'quv markaz va xususiy maktab boshqaruv tizimi: admin
 - Guruh yoki sinf narxi oyma-oy turadi: yangi narx o'tgan oylarni o'zgartirmaydi. Ayrim o'quvchiga chegirma yoki bepul
 - Qabul qilish: naqd pul, Uzcard / Humo, Visa / Mastercard, Payme / Click, bank o'tkazmasi. Qisman to'lasa, qolgani ko'rinadi; ko'p to'lasa, keyingi oylarga o'tadi
 - Chek: raqami bilan, chop etish va ulashish mumkin. Kassa: oy va kun bo'yicha, usullar bo'yicha jami, Excel
+- Chiqimlar: maosh (o'qituvchi tanlanadi), ijara, kommunal, jihoz, reklama, soliq. Kassada oy bo'yicha **Kirim / Chiqim / Qoldiq** va alohida naqd pul qoldig'i. Xato yozilgan chiqim bekor qilinadi, ro'yxatda «bekor qilingan» bo'lib qoladi
+- **Qarzdorlarga eslatma**: «Oylik» bo'limidagi bitta tugma Telegram'ga ulangan ota-onalarga muloyim eslatma yuboradi. Xabarda qarz, karta yoki Payme / Click havolasi bo'ladi. Aka-uka bitta xabarda boradi. Bitta o'quvchiga kuniga bir martadan ko'p yuborilmaydi. Telegram'da yo'qlar telefon raqami bilan ro'yxatda turadi
 - Ota-ona «To'lov qildim» deb yuboradi, admin pul tushganini tekshirib tasdiqlaydi
 - Markaz kartasi yoki Payme / Click havolasi kiritilsa, ota-ona qanday to'lashni ko'radi
 - To'lovchining karta raqami hech qayerda so'ralmaydi va saqlanmaydi. Kartadan avtomatik pul yechish uchun bank, Payme yoki Click bilan shartnoma kerak: u hali ulanmagan
@@ -76,7 +78,7 @@ React + Node.js asosidagi o'quv markaz va xususiy maktab boshqaruv tizimi: admin
 **Telegram bot (ota-onalar uchun)**
 - /start → **login** → **parol**: ota-onaning o'z hisobi (hamma farzandi ulanadi) yoki farzandining logini (parol yozilgan xabar chatdan avtomatik o'chiriladi; 5 marta xato bo'lsa 10 daqiqa blok)
 - Menyu: 📅 Bugun · 🗓 Hafta · 📆 Oy · 🥇 Imtihonlar · 📊 Natijalar · 📈 Reyting · 📋 Ma'lumot · 🏆 Leaderboard · 🎁 Sovg'alar · ➕ Farzand qo'shish · 🚪 Chiqish
-- Real vaqtda xabar boradi: davomat, faollik, baho, coin, imtihon natijasi, oylik to'lov, sovg'a, e'lon
+- Real vaqtda xabar boradi: davomat, faollik, baho, coin, imtihon natijasi, oylik to'lov, sovg'a, e'lon. Admin bosganda oylik to'lov eslatmasi
 - O'qituvchi tez-tez bosganda spam bo'lmasligi uchun xabarlar 5–6 soniya kutib, birlashtirib yuboriladi
 
 **Bildirishnomalar**: yuqoridagi qo'ng'iroqchada oxirgi 30 kun yangiliklari: davomat, baho, coin, imtihon, to'lov, sovg'a, e'lon. Ilova yopiq paytda telefonga faqat Telegram bot xabar yuboradi.
@@ -204,7 +206,7 @@ server/src/
   school.js          Maktab: dars jadvali, jurnal, choraklar, kundalik hisobi
   school-routes.js   Maktab API (sinf, fan, jadval, baho)
   billing.js         Oylik to'lov hisobi: narx, qarz, cheklar
-  payments.js        To'lovlar va kassa API (faqat admin)
+  payments.js        To'lovlar, kassa, chiqimlar va qarz eslatmasi API (faqat admin)
   news.js            E'lonlar
   notices.js         Qo'ng'iroqchadagi bildirishnomalar
   student-routes.js  O'quvchi kabineti API

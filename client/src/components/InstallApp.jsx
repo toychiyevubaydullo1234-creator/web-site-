@@ -35,7 +35,8 @@ const Step = ({ n, icon: Icon, text, hint }) => (
 function IosSteps() {
   const steps = [
     !isSafari && { icon: Globe, text: t('Saytni Safari brauzerida oching'), hint: t("Telegram yoki boshqa ilova ichida ochilgan bo'lsa, «Safari'da ochish» ni tanlang") },
-    { icon: Share, text: t('«Ulashish» tugmasini bosing'), hint: t("iPhone'da pastda, iPad'da tepada") },
+    // iOS 26 Safari'sida bu tugma pastdagi «⋯» menyusi ichida
+    { icon: Share, text: t('«Ulashish» tugmasini bosing'), hint: t("iPhone'da pastda, iPad'da tepada. Ko'rinmasa, avval «⋯» ni bosing") },
     { icon: PlusSquare, text: t("«Bosh ekranga qo'shish» ni tanlang"), hint: '«На экран „Домой“» · «Add to Home Screen»' },
     { text: t("«Qo'shish» ni bosing"), hint: '«Добавить» · «Add»' },
   ].filter(Boolean);

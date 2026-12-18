@@ -11,7 +11,8 @@ import { Field, Sheet, SheetHead, fmtDate, monthLabel, monthName, shiftMonth } f
 /* ───────────── Summa va usul ───────────── */
 
 export const fmtNum = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-export const money = (n) => t("{0} so'm", fmtNum(n));
+/** «so'm» ham raqamdan ajralib keyingi qatorga tushmasin */
+export const money = (n) => t("{0} so'm", fmtNum(n)).replace(/ /g, '\u00a0');
 /** Summa maydoni: faqat raqam, ekranda 1 500 000 ko'rinishida */
 export const digits = (v) => v.replace(/\D/g, '').slice(0, 10);
 export const shownDigits = (v) => (v === '' || v == null ? '' : fmtNum(v));
@@ -25,15 +26,16 @@ export const METHODS = {
   bank: { label: t("Bank o'tkazmasi"), icon: Landmark },
 };
 
-export function MethodPicker({ value, onChange, only = Object.keys(METHODS) }) {
+/** Bittasini tanlash: to'lov usuli yoki boshqa ro'yxat (options: { kalit: { label, icon } }) */
+export function MethodPicker({ value, onChange, options = METHODS, only = Object.keys(options), name = 'method', legend = t("To'lov usuli") }) {
   return (
     <fieldset className="methods">
-      <legend>{t("To'lov usuli")}</legend>
+      <legend>{legend}</legend>
       {only.map((k) => {
-        const { label, icon: Icon } = METHODS[k];
+        const { label, icon: Icon } = options[k];
         return (
           <label key={k} className={value === k ? 'on' : ''}>
-            <input type="radio" name="method" className="sr-only" checked={value === k} onChange={() => onChange(k)} />
+            <input type="radio" name={name} className="sr-only" checked={value === k} onChange={() => onChange(k)} />
             <Icon size={19} /><span>{label}</span>{value === k && <Check size={17} />}
           </label>
         );

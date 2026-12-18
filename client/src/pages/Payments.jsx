@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
-import { BadgeCheck, Banknote, Check, ChevronLeft, ChevronRight, CreditCard, Download, GraduationCap, Hourglass, Plus, Search, SearchX, Tags, WifiOff, X } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import {
+  BadgeCheck, Banknote, BellRing, Building2, Check, ChevronLeft, ChevronRight, CreditCard, Download, Ellipsis, GraduationCap, Hourglass, Landmark,
+  Megaphone, Package, Phone, Plus, Search, SearchX, Send, Tags, UserRound, WifiOff, X, Zap,
+} from 'lucide-react';
 import { t } from '../i18n';
 import { api } from '../api';
 import { searchKey } from '../accounts';
 import { useToast } from '../context';
 import { Avatar, Confirm, Empty, Field, Sheet, SheetHead, Skeleton, Switch, fmtDate, monthLabel, monthName, shiftMonth, useFetch } from '../components/ui';
-import { METHODS, PaySheet, PaymentBadge, ReceiptList, ReceiptSheet, digits, fmtNum, money, receiptTitle, shownDigits } from '../components/Payment';
+import { METHODS, MethodPicker, PaySheet, PaymentBadge, ReceiptList, ReceiptSheet, digits, fmtNum, money, receiptTitle, shownDigits } from '../components/Payment';
 import { GroupOptions } from '../components/Forms';
 import { saveCsv } from '../csv';
 
@@ -175,26 +178,136 @@ export function StudentAccount({ id, onClose, onPay, onChanged }) {
   );
 }
 
-/* ───────────── Kassa ───────────── */
+/* ───────────── Kassa: kirim va chiqim ───────────── */
+
+/** Chiqim turlari va usullari: kalitlari server/src/payments.js dagi SPEND_KINDS va SPEND_METHODS bilan bir xil */
+const SPEND = {
+  salary: { label: t('Maosh'), icon: UserRound },
+  rent: { label: t('Ijara'), icon: Building2 },
+  utilities: { label: t('Kommunal va internet'), icon: Zap },
+  supplies: { label: t('Jihoz va kanselyariya'), icon: Package },
+  marketing: { label: t('Reklama'), icon: Megaphone },
+  tax: { label: t('Soliq'), icon: Landmark },
+  other: { label: t('Boshqa'), icon: Ellipsis },
+};
+const SPEND_METHODS = {
+  cash: { label: t('Naqd pul'), icon: Banknote },
+  card: { label: t('Karta'), icon: CreditCard },
+  bank: { label: t("Bank o'tkazmasi"), icon: Landmark },
+};
+const spendTitle = (x) => [SPEND[x.kind]?.label || SPEND.other.label, x.teacherName].filter(Boolean).join(' · ');
+const signed = (n) => (n < 0 ? `−${fmtNum(-n)}` : fmtNum(n));
+
+function SpendForm({ today, onClose, onSaved }) {
+  const toast = useToast();
+  const { data: staff } = useFetch(() => api.get('/teachers'), []);
+  const [f, setF] = useState({ amount: '', kind: '', method: 'cash', date: today, note: '', teacherId: '' });
+  const [busy, setBusy] = useState(false);
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const n = Number(f.amount) || 0;
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api.post('/payments/expenses', { ...f, teacherId: f.kind === 'salary' ? f.teacherId : '' });
+      toast.success(t('Chiqim yozildi: {0}', money(n)));
+      onSaved();
+    } catch (err) { toast.error(err.message); setBusy(false); }
+  };
+  return (
+    <form onSubmit={submit} noValidate>
+      <SheetHead title={t("Chiqim qo'shish")} subtitle={t('Kassadan ketgan pul: maosh, ijara, kommunal va boshqalar')} onClose={onClose} />
+      <div className="modal-body fields">
+        <Field label={t('Summa')}>
+          <input className="input num" inputMode="numeric" value={shownDigits(f.amount)} onChange={(e) => set('amount', digits(e.target.value))} placeholder="0" autoComplete="off" />
+        </Field>
+        <MethodPicker name="kind" legend={t('Nima uchun')} options={SPEND} value={f.kind} onChange={(v) => set('kind', v)} />
+        {f.kind === 'salary' && staff?.length > 0 && (
+          <Field label={t('Kimga')}>
+            <select className="select" value={f.teacherId} onChange={(e) => set('teacherId', e.target.value)}>
+              <option value="">{t("Ro'yxatda yo'q (izohga yozing)")}</option>
+              {staff.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </select>
+          </Field>
+        )}
+        <MethodPicker options={SPEND_METHODS} value={f.method} onChange={(v) => set('method', v)} />
+        <Field label={t('Sana')}><input className="input" type="date" value={f.date} max={today} onChange={(e) => set('date', e.target.value)} /></Field>
+        <Field label={t('Izoh (ixtiyoriy)')}>
+          <input className="input" value={f.note} onChange={(e) => set('note', e.target.value)} maxLength={200} autoComplete="off" placeholder={t('Masalan: dekabr ijarasi')} />
+        </Field>
+      </div>
+      <div className="modal-foot">
+        <button type="button" className="btn btn-secondary btn-lg cancel" onClick={onClose}>{t('Bekor qilish')}</button>
+        <button className="btn btn-primary btn-lg" disabled={busy || !n || !f.kind || !f.date}>{busy ? <span className="spinner" /> : <Check size={19} />}{n ? t('{0} yozish', money(n)) : t('Yozish')}</button>
+      </div>
+    </form>
+  );
+}
+
+function SpendList({ list, onCancel }) {
+  return list.map((x) => {
+    const K = SPEND[x.kind] || SPEND.other;
+    return (
+      <div key={x.id} className={`rc-row spend ${x.canceled ? 'canceled' : ''}`}>
+        <span className="stat-icon tone-absent"><K.icon size={18} /></span>
+        <span className="rc-who">
+          <b>{spendTitle(x)}</b>
+          <span>{[x.note, SPEND_METHODS[x.method]?.label, x.by].filter(Boolean).join(' · ')}</span>
+          {x.canceled && <em>{t('Bekor qilingan')}</em>}
+        </span>
+        <b className="num">−{fmtNum(x.amount)}</b>
+        {!x.canceled && <button type="button" className="icon-btn plain sm" onClick={() => onCancel(x)} aria-label={t('{0}: bekor qilish', spendTitle(x))}><X size={17} /></button>}
+      </div>
+    );
+  });
+}
 
 function Cash() {
+  const toast = useToast();
   const [month, setMonth] = useState('');
-  const { data, loading } = useFetch(() => api.get(`/payments/cash?month=${month}`), [month]);
+  const { data, loading, reload } = useFetch(() => api.get(`/payments/cash?month=${month}`), [month]);
+  const [view, setView] = useState('in'); // in — kirim, out — chiqim
   const [method, setMethod] = useState('');
   const [receipt, setReceipt] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [undo, setUndo] = useState(null);
+  const [undoing, setUndoing] = useState(false);
   if (!data) return <Skeleton h={420} style={{ borderRadius: 18 }} />;
   const list = data.list.filter((x) => !method || x.method === method);
   const days = [...new Set(list.map((x) => x.day))];
-  const csv = () => saveCsv(`kassa-${data.month}`, [
-    [t('Sana'), t('Chek'), t("O'quvchi"), t('Guruh'), t('Oy'), t("To'lov usuli"), t("Summa, so'm"), t('Holat'), t('Qabul qildi')],
-    ...data.list.map((x) => [x.day, x.no || '', x.studentName, x.groupName, x.months.map((m) => monthLabel(m.month)).join(', '), METHODS[x.method]?.label || '', x.amount ?? '', x.status === 'canceled' ? t('Bekor qilingan') : t('Qabul qilingan'), x.by]),
-  ]);
+  const outDays = [...new Set(data.expenses.map((x) => x.date))];
+  const paidCount = data.list.filter((x) => x.status === 'done').length;
+  const spentCount = data.expenses.filter((x) => !x.canceled).length;
+  const csv = () => (view === 'out'
+    ? saveCsv(`chiqim-${data.month}`, [
+      [t('Sana'), t('Nima uchun'), t('Kimga'), t("To'lov usuli"), t("Summa, so'm"), t('Izoh'), t('Holat'), t('Kiritdi')],
+      ...data.expenses.map((x) => [x.date, SPEND[x.kind]?.label || '', x.teacherName, SPEND_METHODS[x.method]?.label || '', x.amount, x.note, x.canceled ? t('Bekor qilingan') : t('Yozilgan'), x.by]),
+    ])
+    : saveCsv(`kassa-${data.month}`, [
+      [t('Sana'), t('Chek'), t("O'quvchi"), t('Guruh'), t('Oy'), t("To'lov usuli"), t("Summa, so'm"), t('Holat'), t('Qabul qildi')],
+      ...data.list.map((x) => [x.day, x.no || '', x.studentName, x.groupName, x.months.map((m) => monthLabel(m.month)).join(', '), METHODS[x.method]?.label || '', x.amount ?? '', x.status === 'canceled' ? t('Bekor qilingan') : t('Qabul qilingan'), x.by]),
+    ]));
+  const cancel = async () => {
+    setUndoing(true);
+    try {
+      await api.del(`/payments/expenses/${undo.id}`);
+      toast.success(t('Chiqim bekor qilindi'));
+      setUndo(null);
+      reload(true);
+    } catch (e) { toast.error(e.message); }
+    finally { setUndoing(false); }
+  };
+  const pick = (v) => { setView(v); setMethod(''); };
   return (
     <>
       <section className="card pays-sum">
-        <MonthNav month={data.month} current={data.current} onChange={setMonth} note={t('Shu oyda tushgan pul')} />
-        <div className="cash-total"><strong>{money(data.total)}</strong>{data.month === data.current && <span>{t('Bugun {0}', money(data.todayTotal))}</span>}</div>
-        {data.byMethod.length > 0 && (
+        <MonthNav month={data.month} current={data.current} onChange={setMonth} note={t('Shu oyda tushgan va ketgan pul')} />
+        <div className="pays-nums cash-nums">
+          <div className="paid"><span>{t('Kirim')}</span><b>{fmtNum(data.total)}</b><span>{data.month === data.current ? t('Bugun {0}', fmtNum(data.todayTotal)) : t('{0} ta chek', paidCount)}</span></div>
+          <div className="due"><span>{t('Chiqim')}</span><b>{fmtNum(data.spent)}</b><span>{t('{0} ta chiqim', spentCount)}</span></div>
+          <div className={`net ${data.net < 0 ? 'minus' : ''}`}><span>{t('Qoldiq')}</span><b>{signed(data.net)}</b><span>{t('Naqd pul: {0}', signed(data.cashNet))}</span></div>
+        </div>
+        {view === 'in' && data.byMethod.length > 0 && (
           <div className="cash-methods">
             {data.byMethod.map((m) => {
               const { label, icon: Icon } = METHODS[m.method];
@@ -209,13 +322,102 @@ function Cash() {
           </div>
         )}
       </section>
-      <div className="row between cash-bar"><h2>{method ? METHODS[method].label : t("Hamma to'lovlar")}</h2>{data.list.length > 0 && <button type="button" className="btn btn-secondary btn-sm" onClick={csv}><Download size={15} />Excel</button>}</div>
+      <div className="cash-bar">
+        <div className="chips" role="group" aria-label={t('Kassa')}>
+          {/* Son plitkalardagi bilan bir xil: bekor qilinganlar sanalmaydi */}
+          <button type="button" className={`chip ${view === 'in' ? 'on' : ''}`} aria-pressed={view === 'in'} onClick={() => pick('in')}>{method ? METHODS[method].label : t('Kirim')}<span>{list.filter((x) => x.status === 'done').length}</span></button>
+          <button type="button" className={`chip ${view === 'out' ? 'on' : ''}`} aria-pressed={view === 'out'} onClick={() => pick('out')}>{t('Chiqim')}<span>{spentCount}</span></button>
+        </div>
+        {(view === 'out' ? data.expenses : data.list).length > 0 && <button type="button" className="btn btn-secondary btn-sm" onClick={csv}><Download size={15} />Excel</button>}
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}><Plus size={16} />{t('Chiqim yozish')}</button>
+      </div>
       <div className={`card acc-list ${loading ? 'busy' : ''}`}>
-        {!list.length ? <Empty icon={Banknote} title={t("Bu oyda pul tushmagan")} /> : days.map((d) => (
-          <div key={d} className="rc-day"><h3>{fmtDate(d)}{d === data.today && ` · ${t('Bugun').toLowerCase()}`}</h3><ReceiptList list={list.filter((x) => x.day === d)} onOpen={setReceipt} who /></div>
-        ))}
+        {view === 'out'
+          ? (!data.expenses.length
+            ? <Empty icon={Banknote} title={t('Bu oyda chiqim yozilmagan')} text={t("Maosh, ijara yoki boshqa xarajatni «Chiqim yozish» tugmasi bilan kiriting: qoldiq o'zi hisoblanadi")} />
+            : outDays.map((d) => (
+              <div key={d} className="rc-day"><h3>{fmtDate(d)}{d === data.today && ` · ${t('Bugun').toLowerCase()}`}</h3><SpendList list={data.expenses.filter((x) => x.date === d)} onCancel={setUndo} /></div>
+            )))
+          : (!list.length ? <Empty icon={Banknote} title={t("Bu oyda pul tushmagan")} /> : days.map((d) => (
+            <div key={d} className="rc-day"><h3>{fmtDate(d)}{d === data.today && ` · ${t('Bugun').toLowerCase()}`}</h3><ReceiptList list={list.filter((x) => x.day === d)} onOpen={setReceipt} who /></div>
+          )))}
       </div>
       <ReceiptSheet receipt={receipt} onClose={() => setReceipt(null)} />
+      <Sheet open={adding} onClose={() => setAdding(false)} label={t("Chiqim qo'shish")}>
+        {adding && <SpendForm today={data.today} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); setView('out'); reload(true); }} />}
+      </Sheet>
+      <Confirm open={!!undo} onClose={() => setUndo(null)} onConfirm={cancel} loading={undoing} confirmText={t("Ha, bekor qilish")} cancelText={t("Yo'q")} title={t('Chiqimni bekor qilasizmi?')}
+        text={undo && t("{0}: {1} hisobdan chiqadi. Ro'yxatda «bekor qilingan» bo'lib qoladi.", spendTitle(undo), money(undo.amount))} />
+    </>
+  );
+}
+
+/* ───────────── Qarzdorlarga eslatma ───────────── */
+
+/** Telegram xabari (HTML) oddiy matn bo'lib ko'rinadi */
+const plain = (html) => html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\u2063/g, '');
+
+function RemindForm({ month, onClose }) {
+  const toast = useToast();
+  const { data, error, reload } = useFetch(() => api.get(`/payments/remind?month=${month}`), [month]);
+  const [busy, setBusy] = useState(false);
+  const head = <SheetHead title={t('Qarzdorlarga eslatma')} subtitle={monthLabel(month)} onClose={onClose} />;
+  if (!data) {
+    return <>{head}<div className="modal-body">{error ? <Empty icon={WifiOff} title={t("Ma'lumot yuklanmadi")} text={error} /> : <Skeleton h={260} style={{ borderRadius: 14 }} />}</div></>;
+  }
+  const ready = data.list.filter((x) => x.chats && !x.recent);
+  const done = data.list.filter((x) => x.chats && x.recent);
+  const call = data.list.filter((x) => !x.chats);
+  const send = async () => {
+    setBusy(true);
+    try {
+      const r = await api.post('/payments/remind', { month });
+      toast.success(t('Eslatma {0} ta ota-onaga yuborildi', r.chats));
+      onClose();
+    } catch (e) { toast.error(e.message); setBusy(false); reload(true); }
+  };
+  return (
+    <>
+      {head}
+      <div className="modal-body remind">
+        {!data.bot && (
+          <div className="remind-warn">
+            <Send size={19} />
+            <span><b>{t('Telegram bot ulanmagan')}</b>{t("Eslatma ota-onaga Telegram bot orqali boradi. Uni «Telegram bot» bo'limida ulang.")}</span>
+            <Link to="/telegram" className="btn btn-secondary btn-sm" onClick={onClose}>{t('Ulash')}</Link>
+          </div>
+        )}
+        <section className="remind-part">
+          <h3><Send size={17} />{t('Telegram orqali boradi')}<span>{ready.length}</span></h3>
+          {ready.length > 0 ? (
+            <ul>{ready.map((x) => <li key={x.id}><div><b>{x.name}</b><span>{x.groupName}</span></div><em>{money(x.left)}</em></li>)}</ul>
+          ) : <p className="muted">{done.length ? t('Hammasiga bugun eslatilgan') : t("Qarzdorlarning ota-onasi hali Telegram botga ulanmagan")}</p>}
+          {done.length > 0 && <p className="muted remind-done">{t("{0} ta o'quvchining ota-onasiga bugun eslatilgan, ertaga qayta yuborsa bo'ladi", done.length)}</p>}
+        </section>
+        {data.preview && (
+          <figure className="tg-preview">
+            <figcaption>{t("Ota-ona ko'radigan xabar")}</figcaption>
+            <p>{plain(data.preview)}</p>
+          </figure>
+        )}
+        {call.length > 0 && (
+          <section className="remind-part">
+            <h3><Phone size={17} />{t("Telegram'da yo'q: qo'ng'iroq qiling")}<span>{call.length}</span></h3>
+            <ul>
+              {call.map((x) => (
+                <li key={x.id}>
+                  <div><b>{x.name}</b><span>{[x.parentName, money(x.left)].filter(Boolean).join(' · ')}</span></div>
+                  {x.phones[0] ? <a className="btn btn-secondary btn-sm" href={`tel:${x.phones[0].replace(/[^\d+]/g, '')}`}><Phone size={15} />{x.phones[0]}</a> : <em className="muted">{t("Telefon yozilmagan")}</em>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+      <div className="modal-foot">
+        <button type="button" className="btn btn-secondary btn-lg cancel" onClick={onClose}>{t('Yopish')}</button>
+        <button type="button" className="btn btn-primary btn-lg" disabled={busy || !data.bot || !ready.length} onClick={send}>{busy ? <span className="spinner" /> : <Send size={18} />}{t('Yuborish')}</button>
+      </div>
     </>
   );
 }
@@ -263,7 +465,7 @@ export default function Payments() {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('all');
   const [groupId, setGroupId] = useState('');
-  const [sheet, setSheet] = useState(null); // 'fees' | 'details'
+  const [sheet, setSheet] = useState(null); // 'fees' | 'details' | 'remind'
   const [pay, setPay] = useState(null);
   const [account, setAccount] = useState(useLocation().state?.open || null);
 
@@ -319,6 +521,9 @@ export default function Payments() {
               <div className="due"><span>{t('Qoldi')}</span><b>{fmtNum(data.left)}</b><span>{t('{0} ta qarzdor', rows.length - paid)}</span></div>
             </div>
             {rows.length > 0 && <div className="pays-bar" aria-hidden><div style={{ width: `${total ? (data.got / total) * 100 : rows.length ? (paid / rows.length) * 100 : 0}%` }} /></div>}
+            {data.month <= data.current && rows.some((r) => !r.paid && r.left > 0) && (
+              <button type="button" className="btn btn-secondary pays-remind" onClick={() => setSheet('remind')}><BellRing size={17} />{t('Qarzdorlarga eslatma')}</button>
+            )}
           </section>
 
           <div className="acc-tools">
@@ -370,6 +575,7 @@ export default function Payments() {
       <PaySheet student={pay} onClose={() => setPay(null)} onSaved={(row) => { patch(row); reload(true); }} />
       <Sheet open={sheet === 'fees'} onClose={() => setSheet(null)} label={t('Oylik narxlar')}>{sheet === 'fees' && <FeesForm onClose={() => setSheet(null)} onSaved={() => reload(true)} />}</Sheet>
       <Sheet open={sheet === 'details'} onClose={() => setSheet(null)} label={t("Qanday to'lanadi")}>{sheet === 'details' && <DetailsForm onClose={() => setSheet(null)} />}</Sheet>
+      <Sheet open={sheet === 'remind'} onClose={() => setSheet(null)} label={t('Qarzdorlarga eslatma')}>{sheet === 'remind' && <RemindForm month={data.month} onClose={() => setSheet(null)} />}</Sheet>
     </div>
   );
 }

@@ -24,3 +24,17 @@ Thumbs.db
 # Android imzo kalitlari (hech qachon commit qilinmasin)
 *.keystore
 *.jks
+
+# --- GitHub'ga yuborilmaydi: maxfiy va og'ir fayllar ---
+dist/
+build/
+.next/
+.data/
+.venv/
+venv/
+__pycache__/
+*.db
+*.sqlite
+*.sqlite3
+key.properties
+sessions.json

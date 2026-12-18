@@ -26,7 +26,7 @@ export const remote = !!DB_URL;
 const COLLECTIONS = [
   'users', 'groups', 'students', 'attendance', 'activity', 'coinTx', 'notifications',
   'exams', 'rewards', 'redemptions', 'payments', 'botSessions', 'authFails',
-  'courses', 'lessons', 'journal', 'termGrades', 'news',
+  'courses', 'lessons', 'journal', 'termGrades', 'news', 'expenses',
 ];
 
 const EMPTY = () => ({
@@ -121,7 +121,7 @@ const lockStmt = (q) => q.query('SELECT pg_advisory_xact_lock($1)', [LOCK_ID]);
  * shunday versiyaga qaytarilsa ham jurnal yo'qolmasligi uchun maktab bo'limlari ular o'qimaydigan 'meta' ostida turadi:
  * id = "bo'lim:id". Keyingi versiyalar notanish bo'limga tegmaydi, ularga buni qo'shish shart emas.
  */
-const UNDER_META = new Set(['courses', 'lessons', 'journal', 'termGrades', 'news']);
+const UNDER_META = new Set(['courses', 'lessons', 'journal', 'termGrades', 'news', 'expenses']);
 const toRow = (col, id) => (UNDER_META.has(col) ? { c: 'meta', i: `${col}:${id}` } : { c: col, i: id });
 /** Bazadagi qator qaysi bo'limniki. meta:seed kabi xizmat yozuvi — null */
 function fromRow(row) {

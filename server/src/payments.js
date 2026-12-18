@@ -3,14 +3,14 @@ import { data, isoDate, save, today, uid } from './db.js';
 import { requireAdmin } from './auth.js';
 import { isClass } from './services.js';
 import {
-  METHODS, accountOf, addMonth, allocate, feeOf, groupFee, isMonth, joinedMonth, livePayments, nextReceipt, ownFee, paymentOf, paySettings,
+  METHODS, accountOf, addMonth, allocate, feeOf, groupFee, isMonth, joinedMonth, livePayments, monthsOf, nextReceipt, ownFee, paymentOf, paySettings,
   readAmount, receiptOf, receipts, setFee, thisMonth,
 } from './billing.js';
 import * as tg from './telegram.js';
 
 /*
- * To'lovlar (faqat admin): kim qancha to'ladi, qaysi usulda, kassa va narxlar. Hisob-kitobi billing.js da.
- * To'lovchilarning karta raqami hech qayerda so'ralmaydi va saqlanmaydi: faqat summa, usul va sana yoziladi.
+ * To'lovlar (faqat admin): kim qancha to'ladi, qaysi usulda, kassa (kirim va chiqim), narxlar va qarzdorlarga eslatma.
+ * Hisob-kitobi billing.js da. To'lovchilarning karta raqami hech qayerda so'ralmaydi va saqlanmaydi: faqat summa, usul va sana yoziladi.
  */
 
 const r = Router();
@@ -48,17 +48,118 @@ r.get('/', (req, res) => {
   });
 });
 
-/** Kassa: shu oy ichida kelgan pullar (qaysi oy uchun to'langanidan qat'i nazar) */
+/** Kassa: shu oy ichida kelgan pullar (qaysi oy uchun to'langanidan qat'i nazar) va ketgan pullar (chiqimlar) */
 r.get('/cash', (req, res) => {
   const month = isMonth(req.query.month) ? req.query.month : thisMonth();
   const list = receipts((p) => !p.status && isoDate(new Date(p.paidAt)).startsWith(month)).map((x) => ({ ...x, day: isoDate(new Date(x.paidAt)) }));
   const live = list.filter((x) => x.status === 'done');
   const total = (rows) => rows.reduce((a, x) => a + (x.amount || 0), 0);
+  const expenses = data.expenses.filter((x) => x.date.startsWith(month)).map(expenseView)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  const spent = expenses.filter((x) => !x.canceled);
   res.json({
     month, current: thisMonth(), today: today(), list,
     total: total(live), todayTotal: total(live.filter((x) => x.day === today())),
     byMethod: METHODS.map((m) => ({ method: m, amount: total(live.filter((x) => x.method === m)), count: live.filter((x) => x.method === m).length })).filter((x) => x.count),
+    expenses, spent: total(spent), net: total(live) - total(spent),
+    // Naqd pul alohida: kassadagi naqd shu oyda qanchaga ko'paydi yoki kamaydi
+    cashNet: total(live.filter((x) => x.method === 'cash')) - total(spent.filter((x) => x.method === 'cash')),
   });
+});
+
+/* ───────────── Chiqimlar: kassadan ketgan pul ───────────── */
+
+/** Kalitlari client/src/pages/Payments.jsx dagi SPEND va SPEND_METHODS bilan bir xil */
+export const SPEND_KINDS = ['salary', 'rent', 'utilities', 'supplies', 'marketing', 'tax', 'other'];
+export const SPEND_METHODS = ['cash', 'card', 'bank'];
+const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && isoDate(new Date(`${d}T12:00:00`)) === d;
+const nameOf = (id) => (id && data.users.find((u) => u.id === id)?.name) || '';
+
+const expenseView = (x) => ({
+  id: x.id, date: x.date, amount: x.amount, kind: x.kind, method: x.method, note: x.note || '',
+  teacherId: x.teacherId || null, teacherName: nameOf(x.teacherId), by: nameOf(x.by), createdAt: x.createdAt, canceled: !!x.canceledAt,
+});
+
+r.post('/expenses', (req, res) => {
+  const b = req.body;
+  const amount = readAmount(b.amount);
+  if (!amount) return bad(res, "Summa noto'g'ri");
+  if (!SPEND_KINDS.includes(b.kind)) return bad(res, 'Chiqim turini tanlang');
+  const method = b.method ?? 'cash';
+  if (!SPEND_METHODS.includes(method)) return bad(res, "To'lov usulini tanlang");
+  const date = b.date || today();
+  if (!isDay(date) || date > today() || date < '2020-01-01') return bad(res, "Sana noto'g'ri");
+  let teacherId = null;
+  if (b.kind === 'salary' && b.teacherId) {
+    const u = data.users.find((x) => x.id === b.teacherId && x.active !== false && x.role !== 'parent');
+    if (!u) return bad(res, "O'qituvchi topilmadi", 404);
+    teacherId = u.id;
+  }
+  const note = clean(b.note, 200);
+  const x = { id: uid(), date, amount, kind: b.kind, method, ...(note && { note }), ...(teacherId && { teacherId }), by: req.user.id, createdAt: new Date().toISOString() };
+  data.expenses.push(x);
+  save();
+  return res.status(201).json({ expense: expenseView(x) });
+});
+
+/** Chiqimni bekor qilish: yozuv o'chmaydi, ro'yxatda «bekor qilingan» bo'lib qoladi */
+r.delete('/expenses/:id', (req, res) => {
+  const x = data.expenses.find((e) => e.id === req.params.id);
+  if (!x || x.canceledAt) return bad(res, 'Chiqim topilmadi', 404);
+  Object.assign(x, { canceledAt: new Date().toISOString(), canceledBy: req.user.id });
+  save();
+  return res.json({ expense: expenseView(x) });
+});
+
+/* ───────────── Qarzdorlarga eslatma (Telegram) ───────────── */
+
+const REMIND_GAP = 20 * 3600e3; // bitta o'quvchi uchun kuniga bir martadan ko'p bormaydi
+
+/** Oyning qarzdorlari: ota-onasi Telegram'dami, telefoni, oxirgi eslatma qachon ketgani */
+function debtors(month) {
+  if (month > thisMonth()) return []; // kelgusi oy uchun hali hech kim qarzdor emas
+  return data.students
+    .filter((s) => s.active !== false && (!s.createdAt || joinedMonth(s) <= month))
+    .map((s) => ({ s, st: paymentOf(s, month) }))
+    .filter(({ st }) => !st.paid && !st.off && st.left > 0)
+    .map(({ s, st }) => {
+      const due = monthsOf(s).filter((m) => m.month <= thisMonth() && !m.paid && !m.off);
+      const parents = data.users.filter((u) => u.role === 'parent' && u.active !== false && (u.childIds || []).includes(s.id));
+      const recent = !!s.remindedAt && Date.now() - Date.parse(s.remindedAt) < REMIND_GAP;
+      return {
+        s, month, left: st.left, sum: st.sum,
+        debt: Math.max(st.left, due.reduce((a, m) => a + m.left, 0)), dueMonths: Math.max(1, due.length),
+        view: {
+          id: s.id, name: s.name, groupName: groupOf(s)?.name || '', left: st.left, sum: st.sum,
+          chats: (s.parents || []).length, recent, remindedAt: s.remindedAt || null,
+          parentName: s.parentName || parents[0]?.name || '',
+          phones: [...new Set([s.parentPhone, ...parents.map((u) => u.phone), s.phone].map((x) => clean(x, 30)).filter(Boolean))],
+        },
+      };
+    })
+    .sort((a, b) => a.s.name.localeCompare(b.s.name));
+}
+
+const ready = (list) => list.filter((x) => x.view.chats && !x.view.recent);
+
+r.get('/remind', (req, res) => {
+  const month = isMonth(req.query.month) ? req.query.month : thisMonth();
+  const list = debtors(month);
+  const first = ready(list)[0];
+  res.json({ month, bot: tg.hasBot(), list: list.map((x) => x.view), preview: first ? tg.reminderText([first]) : null });
+});
+
+r.post('/remind', (req, res) => {
+  const month = isMonth(req.body.month) ? req.body.month : thisMonth();
+  if (month > thisMonth()) return bad(res, 'Kelgusi oy uchun eslatma yuborilmaydi');
+  if (!tg.hasBot()) return bad(res, 'Telegram bot ulanmagan');
+  const list = ready(debtors(month));
+  if (!list.length) return bad(res, "Eslatma yuboriladigan ota-ona yo'q");
+  const chats = tg.sendDebtReminders(list);
+  const at = new Date().toISOString();
+  for (const x of list) x.s.remindedAt = at;
+  save();
+  return res.json({ chats, students: list.length });
 });
 
 r.get('/student/:id', (req, res) => {

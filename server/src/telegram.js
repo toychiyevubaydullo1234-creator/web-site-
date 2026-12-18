@@ -6,7 +6,7 @@ import {
   STATUS, leaderboard, rankOf, attendanceStats, avgActivity, findAttendance, findActivity, coinsOnDate,
   groupExams, examRank, studentExamResults, periodStats, activeRewards, availableCoins, studentProfile, childrenOf, isClass,
 } from './services.js';
-import { paymentOf, receiptOf } from './billing.js';
+import { payInfo, paymentOf, receiptOf } from './billing.js';
 import { average, bells, classOf, diaryDay, findCourse, marksOf, nextSchoolDay, recordOf, termAt } from './school.js';
 
 const API = 'https://api.telegram.org/bot';
@@ -278,6 +278,45 @@ export function onPayment(student, no) {
       `🧾 Chek № ${x.no}`,
     ].filter(Boolean).join('\n'), 'payment');
   });
+}
+
+/** Bot tokeni kiritilganmi: eslatma yuborsa bo'ladimi */
+export const hasBot = () => !!currentToken();
+
+const cardText = (card) => card.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ');
+
+/**
+ * Oylik to'lov eslatmasi (admin «Qarzdorlarga eslatma» ni bosadi). items: bitta ota-onaning qarzdor farzandlari,
+ * har biri { s, month, left, sum, debt, dueMonths }. Pastida markaz kiritgan karta, havola va izoh turadi.
+ */
+export function reminderText(items) {
+  const { card, cardOwner, link, note } = payInfo();
+  const site = publicUrl();
+  const kids = items.map(({ s, month, left, sum, debt, dueMonths }) => [
+    header(s),
+    sum ? `🔴 ${monthName(month)}: yana <b>${money(left)}</b> qoldi` : `🔴 ${monthName(month)}: <b>${money(left)}</b> to'lanmagan`,
+    debt > left ? `📌 Jami qarz: <b>${money(debt)}</b> (${dueMonths} oy)` : '',
+  ].filter(Boolean).join('\n'));
+  const how = [
+    card && `💳 Karta: <code>${cardText(card)}</code>${cardOwner ? ` · ${esc(cardOwner)}` : ''}`,
+    link && `📲 Payme / Click: ${esc(link)}`,
+    note && `📝 ${esc(note)}`,
+    site && `🌐 Batafsil: ${site}/payments`,
+  ].filter(Boolean);
+  return [
+    "🔔 <b>Oylik to'lov eslatmasi</b>", BLANK, kids.join(`\n${BLANK}\n`),
+    ...(how.length ? [BLANK, ...how] : []),
+    BLANK, "To'lagan bo'lsangiz, bu xabarga e'tibor bermang.",
+  ].join('\n');
+}
+
+/** Eslatmani yuboradi: bir ota-onaga bitta xabar, nechta farzandi qarzdor bo'lsa ham. Nechta chatga ketganini qaytaradi */
+export function sendDebtReminders(items) {
+  if (!currentToken()) return 0;
+  const chats = new Map();
+  for (const it of items) for (const p of it.s.parents || []) chats.set(p.chatId, [...(chats.get(p.chatId) || []), it]);
+  for (const [chatId, kids] of chats) sendMessage(chatId, reminderText(kids), { studentId: kids[0].s.id, type: 'payment' });
+  return chats.size;
 }
 
 /** Ota-ona yuborgan to'lov tasdiqlanmadi */
