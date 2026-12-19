@@ -1,0 +1,24 @@
+{
+  "appId": "uz.edupanel.oquvmarkaz",
+  "appName": "Interactive",
+  "webDir": "www",
+  "server": {
+    "url": "https://interaktv-panel.vercel.app",
+    "errorPath": "offline.html"
+  },
+  "ios": {
+    "appendUserAgent": "IEApp-iOS",
+    "contentInset": "never",
+    "backgroundColor": "#0e3777",
+    "allowsLinkPreview": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 3000,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 300,
+      "backgroundColor": "#0e3777",
+      "showSpinner": false
+    }
+  }
+}

@@ -15,6 +15,7 @@ import { money } from '../components/Payment';
 import StudentDrawer from '../components/StudentDrawer';
 import Exams from '../components/Exams';
 import { saveCsv } from '../csv';
+import { canSaveFiles } from '../native';
 import { History, Journal, Leaderboard } from './GroupDetail';
 
 /* ───────────── Dars jadvali ───────────── */
@@ -198,7 +199,7 @@ function Grades({ cls, onOpenStudent, refreshKey }) {
     <>
       <div className="row between tab-bar">
         <TermPicker value={term} current={cls.term.term} onChange={setTerm} yearly />
-        {data?.rows.length > 0 && data.courses.length > 0 && <button type="button" className="btn btn-secondary" onClick={csv}><Download size={16} />Excel</button>}
+        {canSaveFiles && data?.rows.length > 0 && data.courses.length > 0 && <button type="button" className="btn btn-secondary" onClick={csv}><Download size={16} />Excel</button>}
       </div>
       <div className={`card ${loading ? 'busy' : ''}`} style={{ overflow: 'hidden' }}>
         {!data ? <div style={{ padding: 20 }}><Skeleton h={320} /></div>

@@ -1,0 +1,92 @@
+# iPhone ilovasini (ios-app/) GitHub'ning Mac serverida yig'ib, App Store Connect'ga yuklaydi (TestFlight).
+# O'zingizda Mac bo'lishi shart emas. Bir martalik sozlash: Desktop\EduPanel-iOS\README.md
+#   (Apple Developer hisobi, App Store Connect'da ilova, API kalit va shu repoda 4 ta secret).
+# O'zi ishga tushmaydi: Actions → «iPhone ilova → TestFlight» → Run workflow.
+# Ilova saytni ochadi, shuning uchun saytdagi o'zgarishlar ilovaga yangi build'siz ham yetib boradi.
+# Yangi build faqat ilova qobig'i (ios-app/) yoki uning belgisi o'zgarganda kerak.
+name: iPhone ilova → TestFlight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    # Apple 2026-yil aprelidan faqat Xcode 26 bilan yig'ilgan ilovalarni qabul qiladi; bu serverda shu turadi
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ios-app
+    env:
+      BUNDLE_ID: uz.edupanel.oquvmarkaz
+      # Imzolash vositasi (codemagic-cli-tools) aynan shu nomlarni o'qiydi
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+      CERTIFICATE_PRIVATE_KEY: ${{ secrets.IOS_CERTIFICATE_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Secret'lar borligini tekshirish
+        run: |
+          missing=""
+          [ -n "$APP_STORE_CONNECT_ISSUER_ID" ] || missing="$missing APP_STORE_CONNECT_ISSUER_ID"
+          [ -n "$APP_STORE_CONNECT_KEY_IDENTIFIER" ] || missing="$missing APP_STORE_CONNECT_KEY_ID"
+          [ -n "$APP_STORE_CONNECT_PRIVATE_KEY" ] || missing="$missing APP_STORE_CONNECT_PRIVATE_KEY"
+          [ -n "$CERTIFICATE_PRIVATE_KEY" ] || missing="$missing IOS_CERTIFICATE_PRIVATE_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Repo sozlamalarida (Settings → Secrets and variables → Actions) bu secret'lar yo'q:$missing"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ios-app/package-lock.json
+
+      - name: Capacitor (sayt manzili, ochilish ekrani, internet yo'q sahifasi)
+        run: |
+          npm ci --no-audit --no-fund
+          npx cap sync ios
+
+      - name: Xcode
+        run: |
+          xcodebuild -version
+          xcodebuild -list -project ios/App/App.xcodeproj
+
+      - name: Imzolash vositasi
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cm"
+          "$RUNNER_TEMP/cm/bin/pip" install --quiet codemagic-cli-tools
+          echo "$RUNNER_TEMP/cm/bin" >> "$GITHUB_PATH"
+
+      - name: Sertifikat va profil (yo'q bo'lsa Apple'da o'zi yaratiladi)
+        # Sertifikat IOS_CERTIFICATE_PRIVATE_KEY kaliti bilan bir marta yaratiladi, keyingi safar o'shasi olinadi
+        run: |
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles --project ios/App/App.xcodeproj
+
+      - name: Yig'ish (.ipa)
+        # Build raqami vaqtdan olinadi: yil, yilning kuni, soat va daqiqa (UTC), masalan 263531530.
+        # Har safar kattaroq bo'ladi, ikkala repoda ham takrorlanmaydi va 9 xonadan oshmaydi
+        run: |
+          BUILD=$(date -u +%y%j%H%M)
+          echo "Versiya 1.0.0, build $BUILD"
+          xcode-project build-ipa \
+            --project ios/App/App.xcodeproj \
+            --scheme App \
+            --archive-xcargs "COMPILER_INDEX_STORE_ENABLE=NO CURRENT_PROJECT_VERSION=$BUILD"
+
+      - name: App Store Connect'ga yuklash
+        # Build 10–30 daqiqada TestFlight bo'limida chiqadi
+        run: app-store-connect publish --path "build/ios/ipa/*.ipa"

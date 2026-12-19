@@ -97,6 +97,7 @@ export default function Login() {
           </button>
           <p className="muted" style={{ fontSize: 13, textAlign: 'center' }}>{t('Login va parolni administrator beradi')}</p>
           {canInstall() && <button type="button" className="install-link" onClick={() => setInstall(true)}><Smartphone size={17} />{t("Telefonga ilova qilib o'rnatish")}</button>}
+          <a className="login-privacy" href="/privacy.html">{t('Maxfiylik siyosati')}</a>
           {SHOW_DEMO && (
             <div className="demo-box">
               <b style={{ color: 'var(--text)' }}>{t('Demo hisoblar')}</b>

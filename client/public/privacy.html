@@ -2,7 +2,7 @@
 <html lang="uz">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Maxfiylik siyosati | Interactive Education</title>
   <meta name="description" content="Interactive Education ilovasi va veb-saytining maxfiylik siyosati: qanday ma'lumotlar yig'iladi, nima uchun ishlatiladi va qanday himoyalanadi." />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -18,7 +18,12 @@
     [data-theme='dark'] { --bg: #071225; --surface: #0d1c37; --text: #ebf2fc; --text-2: #a9bbd8; --text-3: #8ca0c2; --border: #1d3359; --primary: #a9cbff; --soft: rgba(127, 176, 255, .15); }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.7 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
-    .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: max(32px, calc(env(safe-area-inset-top) + 16px)) max(20px, env(safe-area-inset-right)) 64px max(20px, env(safe-area-inset-left)); }
+    /* iPhone ilovasida sahifa holat satri (soat, batareya) ostidan boshlanadi: u yer ilovadagidek to'q ko'k, oq yozuvlar ko'rinadi */
+    body::before { content: ''; position: fixed; z-index: 5; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: #0e3777; }
+    .back { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 18px -8px; padding: 6px 10px; border-radius: 10px; font-size: 15px; text-decoration: none; }
+    .back:hover { background: var(--soft); }
+    .back svg { width: 18px; height: 18px; }
     header { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
     header svg { width: 46px; height: 46px; flex-shrink: 0; }
     header b { font-size: 18px; letter-spacing: -.02em; }
@@ -42,6 +47,8 @@
 </head>
 <body>
   <div class="wrap">
+    <!-- Ilova ichida brauzer tugmalari yo'q: siyosatni o'qib bo'lgach shu bilan qaytiladi -->
+    <a class="back" href="/" onclick="if (history.length > 1) { history.back(); return false; }"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg><span id="back-text">Orqaga</span></a>
     <header>
       <svg viewBox="0 0 512 512" aria-hidden="true">
         <circle cx="256" cy="256" r="238" fill="#0e3777" stroke="#fff" stroke-width="18" />
@@ -53,9 +60,9 @@
 
     <article>
       <h1>Maxfiylik siyosati</h1>
-      <p class="updated">Oxirgi yangilanish: 2026-yil 17-dekabr</p>
+      <p class="updated">Oxirgi yangilanish: 2026-yil 19-dekabr</p>
 
-      <p><strong>Interactive Education</strong> platformasi o'quv markaz va maktab uchun: davomat, elektron kundalik va baholar, oylik to'lov hisobi, coinlar (rag'bat ballari), imtihon natijalari, mukofotlar, ota-ona paneli va Telegram orqali xabarnomalar. Platforma veb-sayt va Android ilova (Google Play) ko'rinishida ishlaydi; ikkalasi ham bir xil server va bir xil ma'lumotlardan foydalanadi. Ushbu siyosat qanday ma'lumotlar yig'ilishi, nima uchun ishlatilishi va qanday himoyalanishini tushuntiradi.</p>
+      <p><strong>Interactive Education</strong> platformasi o'quv markaz va maktab uchun: davomat, elektron kundalik va baholar, oylik to'lov hisobi, coinlar (rag'bat ballari), imtihon natijalari, mukofotlar, ota-ona paneli va Telegram orqali xabarnomalar. Platforma veb-sayt, Android ilova (Google Play) va iPhone ilova (App Store) ko'rinishida ishlaydi; uchalasi ham bir xil server va bir xil ma'lumotlardan foydalanadi. Ushbu siyosat qanday ma'lumotlar yig'ilishi, nima uchun ishlatilishi va qanday himoyalanishini tushuntiradi.</p>
 
       <div class="note"><p>Biz reklama ko'rsatmaymiz, ma'lumotlarni sotmaymiz va kuzatuv (analitika) vositalaridan foydalanmaymiz.</p></div>
 
@@ -112,6 +119,7 @@
         <li><strong>Neon</strong> — ma'lumotlar bazasi (PostgreSQL). Serverlar Yevropa Ittifoqida (Frankfurt).</li>
         <li><strong>Telegram</strong> — ota-onalarga xabar yetkazish. Telegram'dan foydalanish Telegram'ning o'z maxfiylik siyosati bilan tartibga solinadi.</li>
         <li><strong>Google Chrome</strong> — Android ilova sahifalarni Chrome (Trusted Web Activity) orqali ochadi.</li>
+        <li><strong>Apple</strong> — iPhone ilova App Store orqali tarqatiladi va sahifalarni iOS'ning o'z brauzer dvigateli (WebKit) bilan ochadi. Ilova kamera, joylashuv, kontaktlar yoki boshqa ruxsatlarni so'ramaydi.</li>
         <li><strong>Google Fonts</strong> — sahifa shriftini yuklash uchun (bunda brauzeringiz IP manzili Google'ga yuboriladi).</li>
       </ul>
 
@@ -146,8 +154,8 @@
 
       <h1 id="en" lang="en">Privacy Policy (English)</h1>
       <div lang="en">
-        <p class="updated">Last updated: December 17, 2026</p>
-        <p><strong>Interactive Education</strong> is a platform for learning centers and schools: attendance, a school diary and grades, monthly payment records, coins (reward points), exam results, rewards, a parent panel and Telegram notifications. It is available as a website and as an Android app on Google Play; both use the same server and data.</p>
+        <p class="updated">Last updated: December 19, 2026</p>
+        <p><strong>Interactive Education</strong> is a platform for learning centers and schools: attendance, a school diary and grades, monthly payment records, coins (reward points), exam results, rewards, a parent panel and Telegram notifications. It is available as a website, as an Android app on Google Play and as an iPhone app on the App Store; all three use the same server and data.</p>
         <div class="note"><p>We show no ads, sell no data and use no analytics or tracking tools.</p></div>
 
         <h2>Who uses it</h2>
@@ -169,7 +177,7 @@
         <p>Administrators see all data of their center; teachers see their own groups and classes, but not payment amounts; students see their own records and, in the group ranking, their classmates' names and coins; parents see only their own child's records (website, app and Telegram), the teacher's name and phone number, and the same group ranking. Other children's attendance and grades are not shown.</p>
 
         <h2>Service providers</h2>
-        <p>Vercel (hosting), Neon (PostgreSQL database, servers in Frankfurt, EU), Telegram (message delivery), Google Chrome (the Android app opens the site through a Trusted Web Activity) and Google Fonts (font loading; your IP address is sent to Google). They process data only to provide their service.</p>
+        <p>Vercel (hosting), Neon (PostgreSQL database, servers in Frankfurt, EU), Telegram (message delivery), Google Chrome (the Android app opens the site through a Trusted Web Activity), Apple (the iPhone app is distributed through the App Store and shows the pages with the iOS WebKit engine; it asks for no camera, location, contacts or other permissions) and Google Fonts (font loading; your IP address is sent to Google). They process data only to provide their service.</p>
 
         <h2>Security and retention</h2>
         <p>All traffic uses HTTPS; passwords are stored only as bcrypt hashes; sign-in tokens expire after 30 days; repeated failed sign-ins are temporarily blocked. Data is kept while the learning center uses the platform. When a user is removed, the account is blocked immediately and hidden from all lists; permanent erasure is done on request.</p>
@@ -187,6 +195,11 @@
     <footer>© 2026 Interactive Education</footer>
   </div>
   <script>
+    // «Orqaga» ilovada tanlangan tilda
+    (function () {
+      var l = ''; try { l = localStorage.getItem('panel_lang') || ''; } catch (e) {}
+      var w = { ru: 'Назад', en: 'Back' }[l]; if (w) document.getElementById('back-text').textContent = w;
+    })();
     // Aloqa email'i hali kiritilmagan bo'lsa, vaqtinchalik matn ko'rsatiladi
     document.querySelectorAll('a[href="mailto:CONTACT_EMAIL"]').forEach(function (a) {
       var s = document.createElement('span');

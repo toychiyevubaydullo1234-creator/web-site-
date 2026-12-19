@@ -7,6 +7,7 @@ import { copyText } from '../accounts';
 import { useToast } from '../context';
 import Logo, { BRAND } from './Logo';
 import { Field, Sheet, SheetHead, fmtDate, monthLabel, monthName, shiftMonth } from './ui';
+import { canSaveFiles } from '../native';
 
 /* ───────────── Summa va usul ───────────── */
 
@@ -107,7 +108,7 @@ function Receipt({ receipt: x }) {
       </div>
       {x.status === 'done' && (
         <div className="modal-foot">
-          <button type="button" className="btn btn-secondary btn-lg" onClick={() => window.print()}><Printer size={18} />{t('Chop etish')}</button>
+          {canSaveFiles && <button type="button" className="btn btn-secondary btn-lg" onClick={() => window.print()}><Printer size={18} />{t('Chop etish')}</button>}
           <button type="button" className="btn btn-primary btn-lg" onClick={share}><Share2 size={18} />{t('Ulashish')}</button>
         </div>
       )}

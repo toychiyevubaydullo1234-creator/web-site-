@@ -42,8 +42,14 @@ export default function Diary() {
   const [day, setDay] = useState(0); // telefonda ochiq turgan kun
   const { data, loading, error, reload } = useFetch(() => (inSchool ? api.get(`${base}/diary?date=${date}`) : Promise.resolve(null)), [base, date, inSchool]);
   useReturn(reload);
-  // Hafta ochilganda: bugun shu haftada bo'lsa bugun, bo'lmasa dushanba
-  useEffect(() => { if (data) setDay(Math.max(0, data.days.findIndex((d) => d.date === data.today))); }, [data?.monday]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Hafta ochilganda: bugun dars kuni bo'lsa bugun; dam olish kuni haftaning oxirgi dars kuni
+  // (shanba-yakshanba ota-ona haftada nima o'tilganini ko'radi); boshqa haftada dushanba
+  useEffect(() => {
+    if (!data) return;
+    const i = data.days.findIndex((d) => d.date === data.today);
+    const weekend = i < 0 && data.today >= data.monday && data.today <= shiftDate(data.monday, 6);
+    setDay(weekend ? data.days.length - 1 : Math.max(0, i));
+  }, [data?.monday]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!inSchool) return <NotSchool icon={NotebookPen} child={child} />;
   if (!data) return error ? <div className="card"><Empty icon={NotebookPen} title={t("Ma'lumot yuklanmadi")} text={error} /></div> : <Skeleton h={480} style={{ borderRadius: 18 }} />;

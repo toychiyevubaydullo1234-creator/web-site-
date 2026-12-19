@@ -5,6 +5,7 @@ import { api } from '../api';
 import { copyText } from '../accounts';
 import { useAuth, useToast } from '../context';
 import { Field, GROUP_COLORS, Sheet, SheetHead, Skeleton, Switch, useFetch } from './ui';
+import { canSaveFiles } from '../native';
 import { digits, shownDigits } from './Payment';
 import { BRAND } from './Logo';
 
@@ -246,7 +247,7 @@ function BulkFields({ group, onClose, onSaved, onDone, issued }) {
           </div>
         </div>
         <div className="modal-foot">
-          <button type="button" className="btn btn-secondary btn-lg" onClick={() => window.print()}><Printer size={18} />{t('Chop etish')}</button>
+          {canSaveFiles && <button type="button" className="btn btn-secondary btn-lg" onClick={() => window.print()}><Printer size={18} />{t('Chop etish')}</button>}
           <button type="button" className="btn btn-primary btn-lg" onClick={copy}><Copy size={18} />{t('Nusxalash')}</button>
         </div>
       </>

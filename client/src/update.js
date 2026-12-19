@@ -1,5 +1,5 @@
 /*
- * O'rnatilgan ilova (bosh ekrandagi sayt yoki Android APK) yangilash tugmasisiz kunlab xotirada turadi va saytning
+ * O'rnatilgan ilova (bosh ekrandagi sayt, Android APK yoki App Store'dagi iPhone ilovasi) yangilash tugmasisiz kunlab xotirada turadi va saytning
  * eski versiyasi ochiq qoladi. Shuning uchun ilovaga qaytilganda saytda yangi versiya chiqqanmi, tekshiriladi:
  * chiqqan bo'lsa va foydalanuvchi hech narsa yozmayotgan bo'lsa, sahifa o'zi yangilanadi.
  * Versiyani index.html'dagi /assets/ fayllari nomidan bilamiz: Vite har build'da ularga yangi nom beradi.

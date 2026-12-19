@@ -1,0 +1,4 @@
+# Capacitor yaratadi (npx cap sync ios): GitHub'dagi Mac serverida ham qayta yaratiladi
+ios/App/CapApp-SPM/symlinks/
+# Mac'da yig'ilganda chiqadigan fayllar
+build/

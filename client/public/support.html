@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Yordam | Interactive Education</title>
+  <meta name="description" content="Interactive Education ilovasi bo'yicha yordam: kirish, parol, internet, til va hisobni o'chirish." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <!-- App Store va Google Play'dagi «Support URL». Aloqa email'i privacy.html dagi bilan bir xil joyda almashtiriladi -->
+  <script>
+    (function () {
+      var dark = false;
+      try { dark = localStorage.getItem('panel_theme') === 'dark'; } catch (e) {}
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    })();
+  </script>
+  <style>
+    :root { --bg: #f3f7fd; --surface: #fff; --text: #0b1d3c; --text-2: #44587c; --text-3: #5d7092; --border: #dae4f2; --primary: #144ea3; --soft: #e6effd; }
+    [data-theme='dark'] { --bg: #071225; --surface: #0d1c37; --text: #ebf2fc; --text-2: #a9bbd8; --text-3: #8ca0c2; --border: #1d3359; --primary: #a9cbff; --soft: rgba(127, 176, 255, .15); }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: max(32px, calc(env(safe-area-inset-top) + 16px)) max(20px, env(safe-area-inset-right)) 64px max(20px, env(safe-area-inset-left)); }
+    body::before { content: ''; position: fixed; z-index: 5; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: #0e3777; }
+    .back { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 18px -8px; padding: 6px 10px; border-radius: 10px; color: var(--primary); font-size: 15px; font-weight: 600; text-decoration: none; }
+    .back:hover { background: var(--soft); }
+    .back svg { width: 18px; height: 18px; }
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
+    header svg { width: 46px; height: 46px; flex-shrink: 0; }
+    header b { font-size: 18px; letter-spacing: -.02em; }
+    header span { display: block; font-size: 13px; color: var(--text-3); line-height: 1.3; }
+    nav.lang { margin-left: auto; display: flex; gap: 12px; font-size: 14px; }
+    article { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 28px clamp(20px, 5vw, 40px); margin-bottom: 20px; }
+    h1 { font-size: clamp(26px, 5vw, 32px); line-height: 1.2; letter-spacing: -.03em; margin: 0 0 20px; }
+    h2 { font-size: 17px; letter-spacing: -.01em; margin: 24px 0 4px; }
+    p { color: var(--text-2); margin: 4px 0; }
+    strong { color: var(--text); }
+    a { color: var(--primary); font-weight: 600; }
+    .contact { background: var(--soft); border-radius: 14px; padding: 14px 18px; margin-top: 26px; }
+    .contact p { color: var(--text); margin: 0; }
+    footer { text-align: center; color: var(--text-3); font-size: 13px; margin-top: 28px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="back" href="/" onclick="if (history.length > 1) { history.back(); return false; }"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg><span>Orqaga</span></a>
+    <header>
+      <svg viewBox="0 0 512 512" aria-hidden="true">
+        <circle cx="256" cy="256" r="238" fill="#0e3777" stroke="#fff" stroke-width="18" />
+        <path fill="#fff" transform="translate(-199.5 -57.6) scale(1.62)" d="M190.9 203.4C224.4 175.6 234.6 220.4 241 224.9C243.3 226.5 245.9 226.1 247.6 223.4C252.6 215.2 262.3 196.8 266.9 190C285.9 161.8 313.9 137.3 344.4 122.5C354.2 117.7 363.4 114.6 373.4 117.6C363 121.7 354.8 127.7 346.6 133.7C284.9 178.8 260.6 258.6 251.4 268C247.6 271.9 242.4 271 238.3 268.7C224.9 261.2 226.1 230.6 207.4 214.2C202.4 209.8 196.4 206.6 190.9 203.4Z" />
+      </svg>
+      <div><b>Interactive Education</b><span>O'quv markaz va maktab platformasi</span></div>
+      <nav class="lang"><a href="#ru">Русский</a><a href="#en">English</a></nav>
+    </header>
+
+    <article>
+      <h1>Yordam</h1>
+      <h2>Qanday kiraman?</h2>
+      <p>Login va parolni o'quv markazingiz yoki maktabingiz <strong>administratori</strong> beradi. Ilovada o'zingiz ro'yxatdan o'tish yo'q.</p>
+      <h2>Parolimni unutdim</h2>
+      <p>Administratorga murojaat qiling: u yangi parol beradi. Parol shifrlangan holda saqlanadi, uni hech kim, hatto administrator ham ko'ra olmaydi.</p>
+      <h2>Ilova ochilmayapti</h2>
+      <p>Internet aloqasini tekshiring. Ma'lumotlar internetdan olinadi: aloqa bo'lmasa «Internet aloqasi yo'q» oynasi chiqadi, aloqa tiklanganda ilova o'zi ochiladi.</p>
+      <h2>Til va ko'rinish</h2>
+      <p>Kirish sahifasining tepasida yoki menyuda <strong>UZ / RU / EN</strong> tilini va yorug' yoki qorong'i rejimni tanlang.</p>
+      <h2>Hisobni o'chirish</h2>
+      <p>Administrator hisobingizni ilova ichida darhol o'chiradi. Ma'lumotlarni butunlay o'chirish haqida: <a href="/privacy.html#delete">Maxfiylik siyosati, 8-bo'lim</a>.</p>
+      <div class="contact"><p>Boshqa savollar uchun: <a href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a></p></div>
+    </article>
+
+    <article id="ru" lang="ru">
+      <h1>Помощь</h1>
+      <h2>Как войти?</h2>
+      <p>Логин и пароль выдаёт <strong>администратор</strong> вашего учебного центра или школы. Самостоятельной регистрации в приложении нет.</p>
+      <h2>Я забыл пароль</h2>
+      <p>Обратитесь к администратору: он выдаст новый пароль. Пароль хранится в зашифрованном виде, его не видит никто, даже администратор.</p>
+      <h2>Приложение не открывается</h2>
+      <p>Проверьте подключение к интернету. Данные загружаются из интернета: без связи появится экран «Нет подключения к интернету», а когда связь вернётся, приложение откроется само.</p>
+      <h2>Язык и тема</h2>
+      <p>На странице входа или в меню выберите язык <strong>UZ / RU / EN</strong> и светлую или тёмную тему.</p>
+      <h2>Удаление аккаунта</h2>
+      <p>Администратор удаляет аккаунт прямо в приложении. О полном удалении данных: <a href="/privacy.html#delete-en">Политика конфиденциальности</a>.</p>
+      <div class="contact"><p>Другие вопросы: <a href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a></p></div>
+    </article>
+
+    <article id="en" lang="en">
+      <h1>Support</h1>
+      <h2>How do I sign in?</h2>
+      <p>Your learning center's or school's <strong>administrator</strong> gives you a login and password. There is no self sign-up in the app.</p>
+      <h2>I forgot my password</h2>
+      <p>Ask your administrator for a new one. Passwords are stored only in hashed form, so nobody, not even the administrator, can read them.</p>
+      <h2>The app does not open</h2>
+      <p>Check your internet connection. Your data is loaded from the internet: without a connection the app shows a “No internet connection” screen and opens by itself when you are back online.</p>
+      <h2>Language and theme</h2>
+      <p>On the sign-in screen or in the menu, choose <strong>UZ / RU / EN</strong> and the light or dark theme.</p>
+      <h2>Deleting your account</h2>
+      <p>The administrator deletes accounts right in the app. For permanent erasure of data, see the <a href="/privacy.html#delete-en">Privacy Policy</a>.</p>
+      <div class="contact"><p>Other questions: <a href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a></p></div>
+    </article>
+    <footer>© 2026 Interactive Education · <a href="/privacy.html">Maxfiylik siyosati / Privacy Policy</a></footer>
+  </div>
+  <script>
+    // «Orqaga» ilovada tanlangan tilda
+    (function () {
+      var l = ''; try { l = localStorage.getItem('panel_lang') || ''; } catch (e) {}
+      var w = { ru: 'Назад', en: 'Back' }[l]; if (w) document.querySelector('.back span').textContent = w;
+    })();
+    // Aloqa email'i hali kiritilmagan bo'lsa, vaqtinchalik matn ko'rsatiladi (privacy.html bilan bir xil)
+    document.querySelectorAll('a[href="mailto:CONTACT_EMAIL"]').forEach(function (a) {
+      var s = document.createElement('span');
+      var l = (a.closest('[lang]') || document.documentElement).getAttribute('lang');
+      s.textContent = { ru: 'через администрацию вашего учебного центра', en: 'via your learning center administration' }[l] || "o'quv markazingiz ma'muriyati orqali";
+      a.replaceWith(s);
+    });
+  </script>
+</body>
+</html>

@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, GraduationCap, UserSquare2, UsersRound, Send, Sun, Moon, Menu, LogOut, Settings, BookOpen,
-  Gift, Trophy, Home, ClipboardCheck, CalendarCheck, KeyRound, ChevronRight, Wallet, School, NotebookPen, Megaphone, Users, Smartphone,
+  Gift, Trophy, Home, ClipboardCheck, CalendarCheck, KeyRound, ChevronRight, Wallet, School, NotebookPen, Megaphone, Users, Smartphone, ShieldCheck,
 } from 'lucide-react';
 import { lang, t } from '../i18n';
 import { useAuth, useTheme } from '../context';
@@ -52,6 +52,8 @@ function MyAccount({ view, setView, onLogout }) {
               {isAdmin && <Link to={`/accounts?id=${user.id}`} state={{ sheet: 1 }} onClick={close}><KeyRound size={20} /><span>{t('Login yoki parolni almashtirish')}</span><ChevronRight size={18} /></Link>}
               <button type="button" onClick={toggle}>{theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}<span>{theme === 'dark' ? t("Yorug' rejim") : t("Qorong'i rejim")}</span></button>
               {canInstall() && <button type="button" onClick={() => setView('install')}><Smartphone size={20} /><span>{t("Telefonga o'rnatish")}</span><ChevronRight size={18} /></button>}
+              {/* App Store va Google Play talabi: siyosat ilova ichidan ham ochilsin. Bu alohida sahifa, shuning uchun oddiy havola */}
+              <a href="/privacy.html"><ShieldCheck size={20} /><span>{t('Maxfiylik siyosati')}</span><ChevronRight size={18} /></a>
               <button type="button" className="danger" onClick={() => setView('leave')}><LogOut size={20} /><span>{t('Hisobdan chiqish')}</span></button>
             </div>
           </div>

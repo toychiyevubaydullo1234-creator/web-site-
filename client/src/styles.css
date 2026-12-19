@@ -1629,6 +1629,9 @@ button.slot:hover, a.slot:hover { box-shadow: inset 0 0 0 2px var(--primary); }
 /* Telefonga o'rnatish (InstallApp.jsx) */
 .install-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: -6px auto 0; padding: 8px 12px; border: 0; border-radius: 10px; background: none; color: var(--primary-text); font-size: 14px; font-weight: 700; }
 .install-link:hover { background: var(--primary-soft); }
+/* Kirish sahifasining eng pastida: ko'zga tashlanmaydi, lekin topiladi (do'kon tekshiruvchilari qidiradi) */
+.login-privacy { align-self: center; margin-top: -6px; padding: 6px 10px; border-radius: 8px; color: var(--text-2); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-strong); }
+.login-privacy:hover { color: var(--text); }
 .install-steps { display: grid; gap: 16px; margin: 2px 0 0; padding: 0; list-style: none; }
 .install-steps li { display: flex; align-items: flex-start; gap: 12px; }
 .install-steps li > b { flex-shrink: 0; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-text); font-size: 14px; font-weight: 800; }
@@ -1653,7 +1656,13 @@ button.slot:hover, a.slot:hover { box-shadow: inset 0 0 0 2px var(--primary); }
   .fab { right: max(16px, env(safe-area-inset-right)); }
   .login-tools { left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); }
   .login-art, .login-form-wrap { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
+  /* App Store'dagi ilovada sahifa holat satri (soat, batareya) ostidan boshlanadi: u yer to'q ko'k bo'lib, oq yozuvlar ko'rinadi.
+     Safari'da va bosh ekrandan ochilgan ilovada env(safe-area-inset-top) = 0, ular o'zgarmaydi */
+  .topbar { height: calc(60px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+  .sidebar { padding-top: env(safe-area-inset-top); }
+  .drawer { border-top: env(safe-area-inset-top) solid var(--nav); }
 }
+@media (max-width: 640px) { .modal { max-height: calc(100dvh - max(6dvh, env(safe-area-inset-top) + 8px)); } }
 @media (max-width: 560px) { .toasts { left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); } }
 @media (max-width: 440px) { .topbar { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); } }
 

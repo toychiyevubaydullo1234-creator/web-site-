@@ -1281,5 +1281,6 @@
  "{0} yozish": "Записать {0}",
  "{0}: bekor qilish": "{0}: отменить",
  "{0}: {1} hisobdan chiqadi. Ro'yxatda «bekor qilingan» bo'lib qoladi.": "{0}: {1} больше не учитывается. В списке останется с пометкой «отменено».",
- "iPhone'da pastda, iPad'da tepada. Ko'rinmasa, avval «⋯» ni bosing": "На iPhone внизу, на iPad вверху. Если её не видно, сначала нажмите «⋯»"
+ "iPhone'da pastda, iPad'da tepada. Ko'rinmasa, avval «⋯» ni bosing": "На iPhone внизу, на iPad вверху. Если её не видно, сначала нажмите «⋯»",
+ "Maxfiylik siyosati": "Политика конфиденциальности"
 }

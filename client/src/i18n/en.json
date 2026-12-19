@@ -1257,5 +1257,6 @@
  "{0} yozish": "Save {0}",
  "{0}: bekor qilish": "{0}: cancel",
  "{0}: {1} hisobdan chiqadi. Ro'yxatda «bekor qilingan» bo'lib qoladi.": "{0}: {1} no longer counts. It stays in the list marked “cancelled”.",
- "iPhone'da pastda, iPad'da tepada. Ko'rinmasa, avval «⋯» ni bosing": "At the bottom on iPhone, at the top on iPad. If you can't see it, tap “⋯” first"
+ "iPhone'da pastda, iPad'da tepada. Ko'rinmasa, avval «⋯» ni bosing": "At the bottom on iPhone, at the top on iPad. If you can't see it, tap “⋯” first",
+ "Maxfiylik siyosati": "Privacy policy"
 }

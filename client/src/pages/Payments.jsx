@@ -12,6 +12,7 @@ import { Avatar, Confirm, Empty, Field, Sheet, SheetHead, Skeleton, Switch, fmtD
 import { METHODS, MethodPicker, PaySheet, PaymentBadge, ReceiptList, ReceiptSheet, digits, fmtNum, money, receiptTitle, shownDigits } from '../components/Payment';
 import { GroupOptions } from '../components/Forms';
 import { saveCsv } from '../csv';
+import { canSaveFiles } from '../native';
 
 const FILTERS = [['all', t('Hammasi')], ['due', t("To'lanmagan")], ['paid', t("To'langan")]];
 const inFilter = (r, f) => f === 'all' || r.paid === (f === 'paid');
@@ -328,7 +329,7 @@ function Cash() {
           <button type="button" className={`chip ${view === 'in' ? 'on' : ''}`} aria-pressed={view === 'in'} onClick={() => pick('in')}>{method ? METHODS[method].label : t('Kirim')}<span>{list.filter((x) => x.status === 'done').length}</span></button>
           <button type="button" className={`chip ${view === 'out' ? 'on' : ''}`} aria-pressed={view === 'out'} onClick={() => pick('out')}>{t('Chiqim')}<span>{spentCount}</span></button>
         </div>
-        {(view === 'out' ? data.expenses : data.list).length > 0 && <button type="button" className="btn btn-secondary btn-sm" onClick={csv}><Download size={15} />Excel</button>}
+        {canSaveFiles && (view === 'out' ? data.expenses : data.list).length > 0 && <button type="button" className="btn btn-secondary btn-sm" onClick={csv}><Download size={15} />Excel</button>}
         <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}><Plus size={16} />{t('Chiqim yozish')}</button>
       </div>
       <div className={`card acc-list ${loading ? 'busy' : ''}`}>
@@ -545,7 +546,7 @@ export default function Payments() {
                 <GroupOptions groups={groups} />
               </select>
             )}
-            {rows.length > 0 && <button type="button" className="btn btn-secondary pays-csv" onClick={csv}><Download size={16} />Excel</button>}
+            {canSaveFiles && rows.length > 0 && <button type="button" className="btn btn-secondary pays-csv" onClick={csv}><Download size={16} />Excel</button>}
           </div>
 
           <div className={`card acc-list ${loading ? 'busy' : ''}`}>

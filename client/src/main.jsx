@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { loadTexts } from './i18n';
 import { watchUpdates } from './update';
+import { hideSplash } from './native';
 import './styles.css';
 
 // Avval til: sahifalardagi matnlar fayl o'qilayotganda tarjima qilinadi, shuning uchun ilova lug'atdan keyin yuklanadi
@@ -22,6 +23,8 @@ async function start() {
       </BrowserRouter>
     </React.StrictMode>,
   );
+  // iPhone ilovasi: birinchi kadr ekranga chiqqach ochilish rasmi yopiladi
+  requestAnimationFrame(() => requestAnimationFrame(hideSplash));
 }
 start();
 

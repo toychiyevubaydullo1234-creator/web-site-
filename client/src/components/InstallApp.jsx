@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Download, EllipsisVertical, Globe, PlusSquare, Share } from 'lucide-react';
 import { t } from '../i18n';
 import { SheetHead } from './ui';
+import { iosApp } from '../native';
 
 /*
  * Ilovani telefonga o'rnatish.
@@ -19,7 +20,8 @@ let deferred = null; // Chrome bergan «o'rnatish» oynasi
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; });
 window.addEventListener('appinstalled', () => { deferred = null; });
 
-const installed = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+// App Store'dagi ilova ham o'rnatilgan hisoblanadi
+const installed = () => iosApp || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 /** O'rnatish yo'riqnomasini ko'rsatish kerakmi: telefonda brauzerda ochilgan bo'lsa yoki Chrome o'rnatishni taklif qilsa */
 export const canInstall = () => !installed() && (isIOS || isAndroid || !!deferred);

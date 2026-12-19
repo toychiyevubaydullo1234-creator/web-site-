@@ -8,3 +8,6 @@ server/data
 **/.env.*
 !**/.env.example
 *.log
+# App Store ilovasi va uni yig'ish sozlamasi saytga kerak emas
+ios-app
+.github
