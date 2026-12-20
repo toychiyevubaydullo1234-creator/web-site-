@@ -15,11 +15,20 @@ const HOMEWORK = ['24-mashq', "Mavzuni o'qib kelish, 3-savolga javob", '56–58-
 
 const COINS = [["Uy vazifasi a'lo", 3], ['Darsda faol', 2], ['Yordam berdi', 4], ['Kechikdi', -1], ['Ijodiy ish', 5]];
 
+// Har sinfda haqiqiy sinfdagidek ko'p o'quvchi: jurnal, tabel va reyting ko'rsatishda to'la ko'rinadi.
+// Yangilari ro'yxat oxirida: oldingi o'quvchilarning o'tgan kunlardagi baho va davomatlari o'zgarmaydi
+// (bugun hali belgilanmagan ikki kishi esa har doim ro'yxat oxiridagilar)
 const PUPILS = [
   [['Sarvinoz Olimova', 'Nargiza Olimova'], ['Asadbek Tursunov', 'Dilshod Tursunov'], ['Mubina Rasulova', 'Shahnoza Rasulova'], ['Ibrohim Qosimov', 'Aziz Qosimov'],
-    ['Soliha Nematova', 'Zulfiya Nematova'], ['Umar Haydarov', 'Bobur Haydarov'], ['Zaynab Yoqubova', 'Nilufar Yoqubova'], ['Muhammadali Sattorov', 'Jahongir Sattorov']],
+    ['Soliha Nematova', 'Zulfiya Nematova'], ['Umar Haydarov', 'Bobur Haydarov'], ['Zaynab Yoqubova', 'Nilufar Yoqubova'], ['Muhammadali Sattorov', 'Jahongir Sattorov'],
+    ['Asilbek Rahmatullayev', 'Feruza Rahmatullayeva'], ['Mohinur Shukurova', 'Ilhom Shukurov'], ['Sarvarbek Ochilov', 'Mavluda Ochilova'], ['Laylo Murodova', 'Akrom Murodov'],
+    ['Abdurahmon Jalilov', 'Dilorom Jalilova'], ['Oysha Sultonova', 'Davron Sultonov'], ['Javlonbek Hasanov', 'Barno Hasanova'], ['Sevinch Islomova', 'Farhod Islomov'],
+    ['Doniyor Zokirov', 'Nigora Zokirova'], ['Robiya Davronova', 'Shoira Davronova']],
   [['Shohruh Olimov', 'Nargiza Olimova'], ['Durdona Ismoilova', 'Kamol Ismoilov'], ['Jaloliddin Umarov', 'Munira Umarova'], ['Ruxshona Azimova', 'Sanjar Azimov'],
-    ['Behruz Norboyev', 'Gavhar Norboyeva'], ['Malika Fayzullayeva', 'Otabek Fayzullayev']],
+    ['Behruz Norboyev', 'Gavhar Norboyeva'], ['Malika Fayzullayeva', 'Otabek Fayzullayev'],
+    ['Temurbek Valiyev', 'Gulchehra Valiyeva'], ['Kamronbek Ahmedov', 'Ravshan Ahmedov'], ['Sherali Begmatov', 'Gulnoza Begmatova'], ['Maftuna Ismatova', 'Erkin Ismatov'],
+    ['Bilol Mahkamov', 'Dildora Mahkamova'], ['Shahrizoda Normatova', 'Botirjon Normatov'], ['Azizbek Sharipov', 'Malohat Sharipova'], ['Sitora Ermatova', 'Jamshid Ermatov'],
+    ['Ozodbek Tojiboyev', 'Kumush Tojiboyeva'], ['Hilola Bakirova', 'Nodir Bakirov']],
 ];
 
 export function seedSchool({ staffHash, demoHash, now, english, math }) {
