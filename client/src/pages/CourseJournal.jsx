@@ -42,7 +42,11 @@ function MarkPicker({ name, value, onChange, disabled }) {
   );
 }
 
-const DAY_NOTE = { absent: t('Bugun sababsiz kelmadi'), excused: t('Bugun sababli kelmadi') };
+// Davomat ochilgan dars kunidagisi: o'tgan kun ochilganda «Bugun» deyilmaydi
+const DAY_NOTE = {
+  today: { absent: t('Bugun sababsiz kelmadi'), excused: t('Bugun sababli kelmadi') },
+  past: { absent: t('Shu kuni sababsiz kelmagan'), excused: t('Shu kuni sababli kelmagan') },
+};
 
 function Lesson({ id, onHead }) {
   const [date, setDate] = useState('');
@@ -66,6 +70,7 @@ function Lesson({ id, onHead }) {
     save({ marks: { [row.id]: mark } });
   };
   const given = data.rows.filter((r) => r.mark != null).length;
+  const notes = DAY_NOTE[data.date === today ? 'today' : 'past'];
 
   return (
     <div className={`lesson-page ${loading ? 'busy' : ''}`}>
@@ -100,7 +105,7 @@ function Lesson({ id, onHead }) {
         {!data.rows.length ? <Empty icon={GraduationCap} title={t("Hali o'quvchi yo'q")} text={t("O'quvchilar sinf sahifasida qo'shiladi")} /> : data.rows.map((r, i) => (
           <div key={r.id} className="mark-row">
             <i>{i + 1}</i>
-            <div><b>{r.name}</b>{DAY_NOTE[r.day] ? <span className="warn">{DAY_NOTE[r.day]}</span> : r.avg != null ? <span>{t("o'rtacha {0}", r.avg.toFixed(2))}</span> : <span>{t("bahosi yo'q")}</span>}</div>
+            <div><b>{r.name}</b>{notes[r.day] ? <span className="warn">{notes[r.day]}</span> : r.avg != null ? <span>{t("o'rtacha {0}", r.avg.toFixed(2))}</span> : <span>{t("bahosi yo'q")}</span>}</div>
             {canWrite ? <MarkPicker name={r.name} value={r.mark} onChange={(m) => setMark(r, m)} /> : <Grade value={r.mark} size="lg" />}
           </div>
         ))}
