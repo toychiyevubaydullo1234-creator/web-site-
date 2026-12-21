@@ -39,6 +39,7 @@
     li { margin: 4px 0; }
     strong { color: var(--text); }
     a { color: var(--primary); font-weight: 600; }
+    a[href^='mailto:'] { overflow-wrap: anywhere; }
     .note { background: var(--soft); border-radius: 14px; padding: 14px 18px; margin: 18px 0; }
     .note p { margin: 0; color: var(--text); }
     hr { border: 0; border-top: 1px solid var(--border); margin: 48px 0 8px; }
@@ -60,7 +61,7 @@
 
     <article>
       <h1>Maxfiylik siyosati</h1>
-      <p class="updated">Oxirgi yangilanish: 2026-yil 19-dekabr</p>
+      <p class="updated">Oxirgi yangilanish: 2026-yil 21-dekabr</p>
 
       <p><strong>Interactive Education</strong> platformasi o'quv markaz va maktab uchun: davomat, elektron kundalik va baholar, oylik to'lov hisobi, coinlar (rag'bat ballari), imtihon natijalari, mukofotlar, ota-ona paneli va Telegram orqali xabarnomalar. Platforma veb-sayt, Android ilova (Google Play) va iPhone ilova (App Store) ko'rinishida ishlaydi; uchalasi ham bir xil server va bir xil ma'lumotlardan foydalanadi. Ushbu siyosat qanday ma'lumotlar yig'ilishi, nima uchun ishlatilishi va qanday himoyalanishini tushuntiradi.</p>
 
@@ -138,7 +139,7 @@
       <ul>
         <li><strong>Ota-ona</strong> istalgan vaqtda Telegram botda «Chiqish» tugmasini yoki <code>/stop</code> buyrug'ini bosib, xabarnomalarni to'xtatishi va farzandidan uzilishi mumkin.</li>
         <li><strong>Ota-ona, o'quvchi yoki xodim</strong> hisobini o'chirish, ma'lumotni ko'rish yoki tuzatish uchun o'z o'quv markazi ma'muriyatiga murojaat qiladi — administrator buni ilova ichida darhol bajaradi.</li>
-        <li>Ma'lumotlarni <strong>butunlay o'chirish</strong> so'rovini quyidagi manzilga yuborish mumkin. So'rov 30 kun ichida bajariladi.</li>
+        <li>Ma'lumotlarni <strong>butunlay o'chirish</strong> so'rovini <a href="mailto:ubaydullayevnodirjon294@gmail.com">ubaydullayevnodirjon294<wbr>@gmail.com</a> manziliga yuborish mumkin. So'rov 30 kun ichida bajariladi.</li>
       </ul>
 
       <h2>9. Bolalar</h2>
@@ -148,13 +149,13 @@
       <p>Siyosat o'zgarsa, ushbu sahifa yangilanadi va yuqoridagi sana o'zgaradi.</p>
 
       <h2>11. Aloqa</h2>
-      <p>Savollar va so'rovlar uchun: <a id="contact-email" href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a></p>
+      <p>Savollar va so'rovlar uchun: <a id="contact-email" href="mailto:ubaydullayevnodirjon294@gmail.com">ubaydullayevnodirjon294<wbr>@gmail.com</a></p>
 
       <hr />
 
       <h1 id="en" lang="en">Privacy Policy (English)</h1>
       <div lang="en">
-        <p class="updated">Last updated: December 19, 2026</p>
+        <p class="updated">Last updated: December 21, 2026</p>
         <p><strong>Interactive Education</strong> is a platform for learning centers and schools: attendance, a school diary and grades, monthly payment records, coins (reward points), exam results, rewards, a parent panel and Telegram notifications. It is available as a website, as an Android app on Google Play and as an iPhone app on the App Store; all three use the same server and data.</p>
         <div class="note"><p>We show no ads, sell no data and use no analytics or tracking tools.</p></div>
 
@@ -183,13 +184,13 @@
         <p>All traffic uses HTTPS; passwords are stored only as bcrypt hashes; sign-in tokens expire after 30 days; repeated failed sign-ins are temporarily blocked. Data is kept while the learning center uses the platform. When a user is removed, the account is blocked immediately and hidden from all lists; permanent erasure is done on request.</p>
 
         <h2 id="delete-en">Account and data deletion</h2>
-        <p>Parents can disconnect at any time with the «Chiqish» button or the <code>/stop</code> command in the Telegram bot. Parents, students and staff can ask their learning center's administrator to delete or correct their account, which the administrator can do in the app right away. Requests for permanent erasure can be sent to the contact below and are completed within 30 days.</p>
+        <p>Parents can disconnect at any time with the «Chiqish» button or the <code>/stop</code> command in the Telegram bot. Parents, students and staff can ask their learning center's administrator to delete or correct their account, which the administrator can do in the app right away. Requests for permanent erasure can be sent to <a href="mailto:ubaydullayevnodirjon294@gmail.com">ubaydullayevnodirjon294<wbr>@gmail.com</a> and are completed within 30 days.</p>
 
         <h2>Children</h2>
         <p>Students may be minors. Their data is entered by the learning center with the consent of a parent or guardian. The app has no ads, no purchases, no chat with strangers and no location tracking.</p>
 
         <h2>Contact</h2>
-        <p><a href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a></p>
+        <p><a href="mailto:ubaydullayevnodirjon294@gmail.com">ubaydullayevnodirjon294<wbr>@gmail.com</a></p>
       </div>
     </article>
     <footer>© 2026 Interactive Education</footer>
@@ -200,12 +201,6 @@
       var l = ''; try { l = localStorage.getItem('panel_lang') || ''; } catch (e) {}
       var w = { ru: 'Назад', en: 'Back' }[l]; if (w) document.getElementById('back-text').textContent = w;
     })();
-    // Aloqa email'i hali kiritilmagan bo'lsa, vaqtinchalik matn ko'rsatiladi
-    document.querySelectorAll('a[href="mailto:CONTACT_EMAIL"]').forEach(function (a) {
-      var s = document.createElement('span');
-      s.textContent = a.closest('[lang="en"]') ? 'via your learning center administration' : "o'quv markazingiz ma'muriyati orqali";
-      a.replaceWith(s);
-    });
   </script>
 </body>
 </html>

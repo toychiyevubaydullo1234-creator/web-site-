@@ -6,7 +6,7 @@
   <title>Yordam | Interactive Education</title>
   <meta name="description" content="Interactive Education ilovasi bo'yicha yordam: kirish, parol, internet, til va hisobni o'chirish." />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <!-- App Store va Google Play'dagi «Support URL». Aloqa email'i privacy.html dagi bilan bir xil joyda almashtiriladi -->
+  <!-- App Store va Google Play'dagi «Support URL». Aloqa email'i privacy.html da ham bor: almashtirilsa, ikkalasida -->
   <script>
     (function () {
       var dark = false;
@@ -35,6 +35,7 @@
     p { color: var(--text-2); margin: 4px 0; }
     strong { color: var(--text); }
     a { color: var(--primary); font-weight: 600; }
+    a[href^='mailto:'] { overflow-wrap: anywhere; }
     .contact { background: var(--soft); border-radius: 14px; padding: 14px 18px; margin-top: 26px; }
     .contact p { color: var(--text); margin: 0; }
     footer { text-align: center; color: var(--text-3); font-size: 13px; margin-top: 28px; }
@@ -64,7 +65,7 @@
       <p>Kirish sahifasining tepasida yoki menyuda <strong>UZ / RU / EN</strong> tilini va yorug' yoki qorong'i rejimni tanlang.</p>
       <h2>Hisobni o'chirish</h2>
       <p>Administrator hisobingizni ilova ichida darhol o'chiradi. Ma'lumotlarni butunlay o'chirish haqida: <a href="/privacy.html#delete">Maxfiylik siyosati, 8-bo'lim</a>.</p>
-      <div class="contact"><p>Boshqa savollar uchun: <a href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a></p></div>
+      <div class="contact"><p>Boshqa savollar uchun: <a href="mailto:ubaydullayevnodirjon294@gmail.com">ubaydullayevnodirjon294<wbr>@gmail.com</a></p></div>
     </article>
 
     <article id="ru" lang="ru">
@@ -79,7 +80,7 @@
       <p>На странице входа или в меню выберите язык <strong>UZ / RU / EN</strong> и светлую или тёмную тему.</p>
       <h2>Удаление аккаунта</h2>
       <p>Администратор удаляет аккаунт прямо в приложении. О полном удалении данных: <a href="/privacy.html#delete-en">Политика конфиденциальности</a>.</p>
-      <div class="contact"><p>Другие вопросы: <a href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a></p></div>
+      <div class="contact"><p>Другие вопросы: <a href="mailto:ubaydullayevnodirjon294@gmail.com">ubaydullayevnodirjon294<wbr>@gmail.com</a></p></div>
     </article>
 
     <article id="en" lang="en">
@@ -94,7 +95,7 @@
       <p>On the sign-in screen or in the menu, choose <strong>UZ / RU / EN</strong> and the light or dark theme.</p>
       <h2>Deleting your account</h2>
       <p>The administrator deletes accounts right in the app. For permanent erasure of data, see the <a href="/privacy.html#delete-en">Privacy Policy</a>.</p>
-      <div class="contact"><p>Other questions: <a href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a></p></div>
+      <div class="contact"><p>Other questions: <a href="mailto:ubaydullayevnodirjon294@gmail.com">ubaydullayevnodirjon294<wbr>@gmail.com</a></p></div>
     </article>
     <footer>© 2026 Interactive Education · <a href="/privacy.html">Maxfiylik siyosati / Privacy Policy</a></footer>
   </div>
@@ -104,13 +105,6 @@
       var l = ''; try { l = localStorage.getItem('panel_lang') || ''; } catch (e) {}
       var w = { ru: 'Назад', en: 'Back' }[l]; if (w) document.querySelector('.back span').textContent = w;
     })();
-    // Aloqa email'i hali kiritilmagan bo'lsa, vaqtinchalik matn ko'rsatiladi (privacy.html bilan bir xil)
-    document.querySelectorAll('a[href="mailto:CONTACT_EMAIL"]').forEach(function (a) {
-      var s = document.createElement('span');
-      var l = (a.closest('[lang]') || document.documentElement).getAttribute('lang');
-      s.textContent = { ru: 'через администрацию вашего учебного центра', en: 'via your learning center administration' }[l] || "o'quv markazingiz ma'muriyati orqali";
-      a.replaceWith(s);
-    });
   </script>
 </body>
 </html>
