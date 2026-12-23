@@ -1,6 +1,6 @@
 {
   "name": "interactive-education-ios",
-  "version": "1.0.0",
+  "version": "1.5.1",
   "private": true,
   "description": "App Store uchun iPhone ilovasi: interaktv-panel.vercel.app saytini ochadigan Capacitor qobig'i",
   "scripts": {

@@ -81,7 +81,9 @@ jobs:
         # Har safar kattaroq bo'ladi, ikkala repoda ham takrorlanmaydi va 9 xonadan oshmaydi
         run: |
           BUILD=$(date -u +%y%j%H%M)
-          echo "Versiya 1.0.0, build $BUILD"
+          # Versiya (masalan 1.5.1) ios/App/App.xcodeproj dagi MARKETING_VERSION dan olinadi
+          VERSION=$(grep -m1 -o 'MARKETING_VERSION = [^;]*' ios/App/App.xcodeproj/project.pbxproj | cut -d' ' -f3)
+          echo "Versiya $VERSION, build $BUILD"
           xcode-project build-ipa \
             --project ios/App/App.xcodeproj \
             --scheme App \
